@@ -1,0 +1,11 @@
+name: Pomysł / Feature request
+description: Nowy scenariusz, funkcja panelu, obsługa innego sprzętu
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Pomysł
+      description: Co i po co.
+    validations:
+      required: true

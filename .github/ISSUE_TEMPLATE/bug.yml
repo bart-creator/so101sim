@@ -1,0 +1,27 @@
+name: Błąd / Bug
+description: Coś nie działa (panel, nagrywanie, trening, ramię)
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Co się stało?
+      description: Co robiłeś, czego się spodziewałeś, co zobaczyłeś.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Tryb
+      options: ["1 ramię · symulator", "2 ramiona · leader + follower", "Eksperyment / diagnostyka"]
+  - type: input
+    id: system
+    attributes:
+      label: System i sprzęt
+      placeholder: "Windows 11, RTX 3060, SO-101 leader + follower, 2× kamera USB"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Z dolnego paska panelu („Pokaż log” → prawy przycisk → Kopiuj cały log).
+      render: text

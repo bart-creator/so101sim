@@ -1,0 +1,23 @@
+name: Mój wynik / Share a result
+description: Podziel się wynikiem treningu, dopiszemy go do README
+labels: [wynik]
+body:
+  - type: input
+    id: scenario
+    attributes:
+      label: Scenariusz i tryb
+      placeholder: "Klocek do pojemnika, symulator"
+    validations:
+      required: true
+  - type: input
+    id: numbers
+    attributes:
+      label: Demonstracje, kroki treningu, wynik
+      placeholder: "80 epizodów, 30 000 kroków, 14 z 20"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Uwagi
+      description: Co pomogło? Zrzut ekranu z zakładki Test mile widziany.

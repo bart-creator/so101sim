@@ -699,7 +699,7 @@ function drawArm(svg, pts, color) {
   let body = '';
   if (pts) {
     const q = pts.map(P), seg = (a, b, w, c) => `<line x1="${q[a][0]}" y1="${q[a][1]}" x2="${q[b][0]}" y2="${q[b][1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
-    const base = P([0, 0, 0]), chain = [[0, 1, 22], [1, 2, 18], [2, 3, 16], [3, 4, 14], [4, 5, 12], [5, 6, 8], [8, 7, 6]];
+    const base = P([0, 0, 0]), chain = [[0, 1, 22], [1, 2, 18], [2, 3, 16], [3, 4, 14], [4, 5, 12], [5, 6, 8], [5, 8, 6], [8, 7, 6]];
     body = `<ellipse cx="${base[0]}" cy="${base[1]}" rx="34" ry="${34 * Math.abs(sp) + 4}" fill="${color}" opacity=".18"/>`
       + chain.map(([a, b, w]) => seg(a, b, w + 5, '#1d2233')).join('') + chain.map(([a, b, w]) => seg(a, b, w, color)).join('')
       + [1, 2, 3, 4, 5].map(i => `<circle cx="${q[i][0]}" cy="${q[i][1]}" r="6" fill="#fff" stroke="#1d2233" stroke-width="2.5"/>`).join('');

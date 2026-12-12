@@ -1,10 +1,45 @@
-# SO-101 · nauka robota z demonstracji (symulator + prawdziwe ramię)
+<div align="center">
+
+# SO-101 · nauka robota z demonstracji
+
+**Symulator MuJoCo + prawdziwe ramię · nagrywanie · trening ACT · test · diagnostyka silników**
+
+[![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![LeRobot 0.7](https://img.shields.io/badge/LeRobot-0.7-FFD21E?logo=huggingface&logoColor=black)](https://github.com/huggingface/lerobot)
+[![MuJoCo](https://img.shields.io/badge/MuJoCo-3.x-0A7BBB)](https://mujoco.org/)
+[![Platforma](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-555)](#instalacja)
+[![Licencja MIT](https://img.shields.io/badge/licencja-MIT-green)](LICENSE)
+
+<img src="docs/start.png" width="760" alt="Ekran startowy panelu: wybór trybu i oba ramiona na żywo">
+
+</div>
 
 Pokazujesz robotowi zadanie ramieniem **leader** i nagrywasz udane próby. Na tych nagraniach trenujesz model
 [ACT](https://github.com/huggingface/lerobot) z LeRobot, a na koniec sprawdzasz, jak model radzi sobie sam.
 Wszystko obsługujesz z jednego lokalnego panelu w przeglądarce.
 
-![Scenariusze w symulatorze: kamera przednia | kamera na nadgarstku](sim/preview.png)
+## Zrzuty ekranu
+
+| 1 · Dane | 2 · Trening |
+|---|---|
+| <img src="docs/dane.png" alt="Datasety: liczba epizodów, długości, podgląd klatek"> | <img src="docs/trening.png" alt="Trening ACT: wykres straty L1, postęp, jakość"> |
+| **3 · Test** | **Scenariusze w symulatorze** (kamera przednia \| na nadgarstku) |
+| <img src="docs/test.png" alt="Wyniki testów: procent udanych prób, każda próba jako kwadrat"> | <img src="sim/preview.png" alt="Dziewięć scenariuszy w symulatorze"> |
+
+Zrzuty z prawdziwych danych i treningów. Wyjątek: na ekranie Start (u góry) ramiona nie były podłączone, więc
+pokazuje przykładową pozę wyliczoną z modelu ramienia.
+
+## Pierwsze wyniki
+
+Model ACT (52 M parametrów, ResNet-18), wytrenowany na RTX 2060, test w symulatorze na scenach innych niż w treningu:
+
+| Scenariusz | Demonstracje | Kroki treningu | Wynik |
+|---|---|---|---|
+| Klocek do pojemnika | 50 | 6 000 | 3 z 10 |
+| Dwa klocki do pojemnika | 100 | 12 000 | 2 z 5 |
+
+To wczesne wyniki na małych próbach. Więcej demonstracji i dłuższy trening zwykle je poprawiają. Jeśli uzyskasz
+lepsze, otwórz zgłoszenie z wynikiem: dopiszemy je tutaj.
 
 > **EN:** Teach an SO-101 arm by demonstration. Drive a MuJoCo simulation (1 arm: leader only) or a real follower arm
 > (2 arms: leader + follower, two USB cameras), record successful demos as a LeRobot dataset, train an ACT policy and
@@ -44,7 +79,7 @@ dwa klocki do pojemnika, wieża z trzech, przewróć klocek, podnieś i potrzyma
 Potrzebujesz Pythona 3.12 i Gita. Do treningu przyda się karta NVIDIA (na CPU też działa, ale bardzo wolno).
 
 ```bash
-git clone --recursive https://github.com/<twoj-login>/so101sim.git
+git clone --recursive https://github.com/bart-creator/so101sim.git
 cd so101sim
 python -m venv .venv
 # Windows:  .venv\Scripts\activate        Linux/macOS:  source .venv/bin/activate
