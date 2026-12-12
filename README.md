@@ -1,184 +1,223 @@
 <div align="center">
 
-# SO-101 · nauka robota z demonstracji
+# so101sim
 
-Nagrywaj demonstracje ramieniem SO-101, trenuj model ACT i testuj go w MuJoCo albo na prawdziwym ramieniu.
+Teach an SO-101 robot arm by demonstration, in a MuJoCo simulator or on the real arm, from one local web panel.
 
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![LeRobot 0.7](https://img.shields.io/badge/LeRobot-0.7-FFD21E?logo=huggingface&logoColor=black)](https://github.com/huggingface/lerobot)
 [![MuJoCo](https://img.shields.io/badge/MuJoCo-3.x-0A7BBB)](https://mujoco.org/)
-[![Testowane na Windows](https://img.shields.io/badge/testowane-Windows-555)](#instalacja)
-[![Licencja MIT](https://img.shields.io/badge/licencja-MIT-green)](LICENSE)
+[![Tested on Windows](https://img.shields.io/badge/tested-Windows-555)](#requirements)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-<img src="docs/hero.png" width="820" alt="Model SO-101 renderowany w panelu: leader (fioletowy) i follower (żółty)">
+<img src="docs/hero.png" width="820" alt="The SO-101 model as the panel renders it: leader (blue) and follower (amber)">
 
 </div>
 
-Ramieniem leader pokazujesz robotowi zadanie i nagrywasz udane próby. Na tych nagraniach trenujesz model
-[ACT](https://github.com/huggingface/lerobot) z LeRobot, a potem sprawdzasz, jak radzi sobie sam: w symulatorze
-albo na prawdziwym ramieniu follower. Wszystkim steruje lokalny panel w przeglądarce.
+You move a leader arm by hand, the panel records the successful attempts as a
+[LeRobot](https://github.com/huggingface/lerobot) dataset, trains an ACT policy on them and then lets the policy drive
+the arm on its own. It is for people who have built an SO-101 (or only its leader arm) and want to go from
+"the arm moves" to "the arm learned a task" without stitching LeRobot command lines together by hand.
 
-> EN: Teach an SO-101 arm by demonstration. Drive a MuJoCo simulation (1 arm: leader only) or a real follower arm
-> (2 arms: leader + follower, two USB cameras), record successful demos as a LeRobot dataset, train an ACT policy and
-> evaluate it, in sim or on the real follower, from a local web panel. Polish UI.
+<!-- TODO: a 10-20 s GIF here: the leader moving, the follower or the simulated arm following, then the trained policy doing the task alone. -->
 
-## Panel
+## Features
 
-<img src="docs/start.png" alt="Ekran Start: wybór trybu i oba ramiona jako model 3D w aktualnej pozycji">
+- Two modes. 1 arm: the leader drives a simulated SO-101 in MuJoCo and success is detected automatically.
+  2 arms: the leader drives a physical follower, two USB cameras record, and you mark success with a key.
+- Recording: only successful attempts are saved. Every attempt is logged next to the dataset.
+- Training: ACT via `lerobot-train`, with a live loss chart, a GPU limit you can change while it runs,
+  save-a-checkpoint-now and finish-early.
+- Testing: in the simulator on scenes the model has not seen, with a success rate per run; on the real follower
+  attempt by attempt.
+- Arm screen: both arms rendered from the SO-101 CAD model in their current pose, and per motor: position,
+  temperature, voltage, load, current, servo error flags, torque on/off. P/I/D, acceleration and torque limit
+  can be changed, joints moved with sliders, and calibration and motor-ID setup started from the panel.
+- Tasks: nine built in. Add your own as a Python file in [`tasks/`](tasks/): a name and an instruction are enough
+  for the real arm; add a scene and a success check to run it in the simulator.
+- Settings in the panel: ports (picked from the detected list), arm ids, cameras with a preview, safety step,
+  follower PID, English or Polish UI.
 
-Start: wybór trybu i oba ramiona jako model SO-101 (siatki CAD, render MuJoCo) w pozycji, w której właśnie są.
-Widok obracasz myszą.
+## Screenshots
 
-<img src="docs/ramiona.png" alt="Zakładka Ramiona: model, suwaki stawów, odczyty sześciu silników, strojenie">
+<img src="docs/start.png" alt="Start screen: mode choice and both arms rendered in their current pose">
 
-Ramiona: odczyty każdego silnika (temperatura, napięcie, obciążenie, prąd, błędy), moment włączany osobno dla
-każdego serwa, strojenie P/I/D, suwaki stawów, kalibracja i nadawanie numerów silnikom.
+<img src="docs/ramiona.png" alt="Arms tab: model, joint sliders, readings of all six motors, tuning">
 
-<sub>Zrzuty zrobione bez podłączonych ramion, z przykładową pozą i odczytami. Bez ramion panel pokazuje wyszarzony model i komunikat.</sub>
+<sub>Taken without arms connected: the poses and motor readings are example values put into the page for the
+screenshot. Without arms the panel shows a greyed model and a message.</sub>
 
-Pozostałe zakładki: Dane (nagrywanie, przegląd datasetów, podgląd klatek), Trening (ACT z wykresem straty,
-limitem GPU, zapisem checkpointu na żądanie), Test (w symulatorze automatycznie, na followerze z oceną klawiszem)
-i Konfiguracja (porty, kamery z podglądem, bezpieczeństwo i PID followera).
+<img src="docs/scenarios.png" alt="The nine built-in tasks seen through the simulator's front camera">
 
-## Scenariusze
+The nine built-in tasks, as the front camera that the policy learns from sees them.
 
-<img src="docs/scenarios.png" alt="Dziewięć scenariuszy w symulatorze, widok z kamery przedniej">
+## Tech stack
 
-Dziewięć zadań w symulatorze, każde z losowym ustawieniem obiektów i automatycznym sprawdzaniem sukcesu.
-Obrazy pochodzą z kamery przedniej, tej samej, z której model uczy się w nagraniach.
+| Part | What |
+|---|---|
+| Robot | SO-101 leader and follower ([SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100)), Feetech STS3215 servos |
+| Learning | [LeRobot](https://github.com/huggingface/lerobot) 0.7: datasets, ACT policy, `lerobot-train` |
+| Simulator | [MuJoCo](https://mujoco.org/) 3 with the SO-101 MJCF model from SO-ARM100 (git submodule) |
+| Panel | Python standard library HTTP server, one HTML file with plain JavaScript, no build step |
+| Servo access | `scservo_sdk` (installed with `lerobot[feetech]`) |
 
-## Dwa tryby
+## Quick start
 
-| | 1 ramię, symulator | 2 ramiona, leader i follower |
-|---|---|---|
-| Sprzęt | ramię leader SO-101 | leader i follower SO-101, 2 kamery USB |
-| Nagrywanie | leader steruje ramieniem w MuJoCo | leader steruje prawdziwym followerem |
-| Sukces próby | wykrywany automatycznie | zaznaczasz klawiszem |
-| Test modelu | losowe sceny, wynik liczony sam | na followerze, oceniasz klawiszem |
+### Requirements
 
-Oba tryby zapisują dane w tym samym formacie (stan 6 stawów, akcja 6 stawów, 2 obrazy 320×240, 30 Hz), więc
-trening jest ten sam. Dataset pamięta swój tryb (`robot.txt`) i test sam uruchamia się tam, gdzie nagrywano.
+- Python 3.12 (LeRobot 0.7 needs 3.12 or newer) and Git
+- for training at a useful speed: an NVIDIA GPU. On an RTX 2060 one training step at batch 16 took about 0.46 s,
+  so the default 20,000 steps is roughly 2.5 hours.
+- hardware: an SO-101 leader arm for 1-arm mode; leader, follower and two USB cameras for 2-arm mode
 
-## Instalacja
+Tested on Windows 11. The Linux/macOS start script exists but has not been tested.
 
-Potrzebujesz Pythona 3.12 i Gita. Do treningu przyda się karta NVIDIA (na CPU też działa, ale bardzo wolno).
-Projekt jest sprawdzony na Windows; skrypty startowe dla Linuxa i macOS są, ale nie były testowane.
+### Install
 
 ```bash
 git clone --recursive https://github.com/bart-creator/so101sim.git
 cd so101sim
 python -m venv .venv
-# Windows:  .venv\Scripts\activate        Linux/macOS:  source .venv/bin/activate
-# z kartą NVIDIA najpierw zainstaluj torch z CUDA: https://pytorch.org/get-started/locally/
+# Windows: .venv\Scripts\activate      Linux/macOS: source .venv/bin/activate
+# with an NVIDIA GPU, install torch with CUDA first: https://pytorch.org/get-started/locally/
 pip install -r requirements.txt
 ```
 
-`--recursive` pobiera też model ramienia ([SO-ARM100](https://github.com/TheRobotStudio/SO-ARM100)) do symulatora.
-Jeśli sklonowałeś bez tej flagi, uruchom `git submodule update --init`.
+`--recursive` also fetches the arm model (SO-ARM100). If you cloned without it: `git submodule update --init`.
 
-## Uruchomienie
+### Run
 
-- **Windows:** dwuklik `panel\start_panel.bat`
-- **Linux/macOS:** `sh panel/start_panel.sh`
+- Windows: double-click `panel\start_panel.bat`
+- Linux/macOS: `sh panel/start_panel.sh`
 
-Panel otworzy się w przeglądarce pod `http://127.0.0.1:8765`. Działa tylko lokalnie.
+The panel opens at http://127.0.0.1:8765 and listens on localhost only. If 8765 is taken it tries the next 9 ports.
 
-### Pierwsze kroki w panelu
+### First steps in the panel
 
-1. Konfiguracja. Wybierz tryb (1 albo 2 ramiona) i porty USB z listy. Nie wiesz, który port jest który?
-   Odłącz jedno ramię i kliknij „Odśwież listę portów”: zniknie jego port.
-2. Ramiona, numery silników i kalibracja. Nowe, dopiero złożone ramię najpierw potrzebuje „Ustaw numery
-   silników”, a potem „Kalibruj”. Każda z tych operacji otwiera okno konsoli z instrukcjami. Kalibrację robisz raz
-   na ramię.
-3. Kamery (tryb 2 ramion). Wpisz numery kamer i kliknij „Podgląd”, żeby sprawdzić, która jest przednia, a
-   która na nadgarstku.
-4. Start. Poruszaj ramieniem. Model 3D powinien się ruszać razem z nim.
-5. Dane, Trening, Test. Ekran Start podpowiada następny krok.
+1. Settings: pick the mode and the arms' USB ports. To tell the ports apart, unplug one arm and refresh the list.
+2. Arms: for a newly built arm, "Set motor numbers" once, then "Calibrate". On Windows both open a console window
+   with instructions; on Linux/macOS the panel shows the command to run in a terminal. Calibration is stored by LeRobot in `~/.cache/huggingface/lerobot/calibration/`.
+3. 2-arm mode only: set the camera numbers in Settings and check them with "Preview".
+4. Start: move the arm; its model should follow.
+5. Data, Training, Test. The Start screen suggests the next step. The panel's default recording goal is 50
+   successful episodes per task.
 
-### Klawisze
+Keys while recording:
 
-| | Symulator (okno 3D) | 2 ramiona (okno kamer) |
+| | Simulator (3D window) | 2 arms (camera window) |
 |---|---|---|
-| Start nagrania lub próby testu | SPACJA | SPACJA |
-| Udana próba | wykrywa sam | S |
-| Nieudana próba (test) | wykrywa sam | F |
-| Odrzuć nagranie | D | D |
-| Nowa losowa scena | R | ustawiasz ręcznie na stole |
-| Koniec i zapis | zamknij okno | zamknij okno |
+| Start recording | Space | Space |
+| Mark success | detected | S |
+| Discard the attempt | D | D |
+| New random scene | R | rearrange the table |
+| Finish and save | close the window | close the window |
 
-### Wszystkie ustawienia (`config.json`)
+Tests in the simulator run unattended (a 3D window only if you tick it) and an attempt fails when it times out
+(20 s). On the real follower you press Space before each attempt, then S for success or F for failure; a timeout
+also counts as a failure.
 
-Panel zapisuje je w `config.json` w katalogu repozytorium (plik nie trafia do gita, każdy ma swój). Można je też
-edytować ręcznie; brakujące pola biorą wartości domyślne z `sim/config.py`.
+## Configuration
 
-| Pole | Domyślnie | Znaczenie |
+There are no environment variables to set. Settings live in `config.json` at the repo root; the panel writes it
+(Settings tab), it is git-ignored, and missing fields fall back to the defaults in [`sim/config.py`](sim/config.py).
+
+| Field | Default | Meaning |
 |---|---|---|
-| `mode` | `sim` | `sim` = 1 ramię (symulator), `real` = 2 ramiona |
-| `leader_port`, `follower_port` | `COM3`, `COM4` (Linux: `/dev/ttyACM0`, `/dev/ttyACM1`) | porty USB ramion |
-| `leader_id`, `follower_id` | `leader`, `follower` | nazwa pliku kalibracji LeRobot |
-| `cam_front`, `cam_wrist` | `0`, `1` | numery kamer OpenCV |
-| `cam_width`, `cam_height`, `cam_fps` | `640`, `480`, `30` | tryb pracy kamer (do datasetu trafia 320×240) |
-| `max_step` | `10` | maks. ruch followera na krok 1/30 s, w stopniach |
-| `follower_p`, `follower_i`, `follower_d` | `16`, `0`, `32` | PID serw followera, wpisywany przy połączeniu |
+| `mode` | `sim` | `sim` = 1 arm (simulator), `real` = 2 arms |
+| `lang` | `en` | UI language: `en` or `pl` |
+| `leader_port`, `follower_port` | `COM3`, `COM4` (Linux/macOS: `/dev/ttyACM0`, `/dev/ttyACM1`) | serial ports of the arms |
+| `leader_id`, `follower_id` | `leader`, `follower` | LeRobot calibration file names |
+| `cam_front`, `cam_wrist` | `0`, `1` | OpenCV camera indices |
+| `cam_width`, `cam_height`, `cam_fps` | `640`, `480`, `30` | camera capture mode; datasets store 320×240 |
+| `max_step` | `10` | largest follower move per 1/30 s step, in degrees (gripper: % of its range) |
+| `follower_p`, `follower_i`, `follower_d` | `16`, `0`, `32` | follower servo PID, written on every connect |
 
-Kalibracje ramion trzyma LeRobot w `~/.cache/huggingface/lerobot/calibration/`.
+`PANEL_CONTROL` is set by the panel for the training and test processes it starts (the path of their live-control
+file); you never set it yourself.
 
-### Ile danych?
+## Project structure
 
-Cel to około 50 udanych epizodów na scenariusz. Na 30 można już spróbować trenować. Trening 20 000 kroków
-z batchem 16 na RTX 2060 trwa kilka godzin. Trening możesz spowolnić (limit GPU), zapisać checkpoint w każdej
-chwili albo zakończyć wcześniej.
+```
+panel/
+  server.py        HTTP API and job runner (standard library only)
+  index.html       the whole UI
+  arms.py          servo access: pose, diagnostics, tuning, slow manual moves
+  render.py        renders the SO-101 model in a given pose (MuJoCo)
+  lang/en.json     UI translation (source strings are Polish)
+sim/
+  env.py           MuJoCo scene, cameras, built-in tasks and their success checks
+  real_robot.py    physical follower + cameras behind the same interface as the simulator
+  record.py        recording into a LeRobot dataset (sim or real)
+  train_wrapper.py lerobot-train with live controls (GPU limit, save now, finish)
+  evaluate.py      runs a trained policy in sim or on the follower
+  scenarios.py     task registry: built-in tasks + tasks/*.py
+  config.py        config.json defaults
+tasks/             your own tasks, one Python file each (two examples)
+docs/              README images; make_images.py rebuilds them
+SO-ARM100/         arm model and hardware files (git submodule)
+```
 
-## Bezpieczeństwo prawdziwego ramienia
+Created at run time and git-ignored: `datasets/`, `outputs/` (checkpoints), `results/` (test results),
+`panel_runs/` (training logs), `panel/logs/`, `panel/cache/`, `config.json`.
 
-- Follower w każdym kroku (1/30 s) rusza się najwyżej o 10°, więc nie skoczy, nawet gdy model zwróci odległą pozycję.
-- Po zakończeniu zadania silniki followera są wyłączane i ramię opada. **Przytrzymaj je.**
-- Przy pierwszych testach modelu trzymaj rękę przy wyłączniku zasilania.
+## Architecture
 
-## Bez panelu (z terminala)
+```mermaid
+flowchart LR
+  UI["Browser<br/>panel/index.html"] -- HTTP, localhost --> S["panel/server.py"]
+  S -- "pose, diagnostics, tuning" --> A["arms.py<br/>scservo_sdk"]
+  S -- "model picture" --> R["render.py<br/>MuJoCo"]
+  S -- "starts one job at a time" --> J{{"record.py<br/>teleop_view.py<br/>train_wrapper.py<br/>evaluate.py"}}
+  J -- "1 arm" --> E["env.py<br/>MuJoCo scene"]
+  J -- "2 arms" --> F["real_robot.py<br/>follower + USB cameras"]
+  J --> D[("datasets/ · outputs/ · results/")]
+  T["tasks/*.py"] --> SC["scenarios.py"] --> E
+  A & F --> HW["SO-101 leader / follower"]
+```
+
+The panel never imports the training code: every job is a separate Python process, and the panel reads its log and
+writes a small JSON control file to change it while it runs. Before a job opens the serial ports, the panel closes
+its own.
+
+## Commands
+
+The panel runs these for you; they also work from a terminal (from `sim/`):
 
 ```bash
 cd sim
-python teleop_view.py --robot sim            # ćwiczenie w symulatorze (--robot real: follower)
-python record.py --root ../datasets/moje --scenario pickplace --robot real --target 50
-python evaluate.py --checkpoint ../outputs/<run>/checkpoints/<krok>/pretrained_model --dataset-root ../datasets/moje
+python teleop_view.py --robot sim --scenario pickplace       # practice, no recording (--robot real: follower)
+python record.py --root ../datasets/my_task --scenario pickplace --robot sim --target 50
+python evaluate.py --checkpoint ../outputs/<run>/checkpoints/<step>/pretrained_model --dataset-root ../datasets/my_task --episodes 20
 ```
 
-Trening (z katalogu repozytorium): `.\train.ps1 -Dataset moje` na Windows. Na innych systemach uruchom `lerobot-train`
-z argumentami z [`train.ps1`](train.ps1).
-Porty, nazwy ramion i numery kamer skrypty biorą z `config.json` (zapisuje go panel; wzór w `sim/config.py`).
+Training without the panel, on Windows, from the repo root with the venv active:
+`powershell -ExecutionPolicy Bypass -File train.ps1 -Dataset my_task -Steps 20000 -Batch 16 -Name my_run`.
+Elsewhere, run `lerobot-train` with the arguments in [`train.ps1`](train.ps1).
 
-## Struktura
+### Tests
 
-```
-panel/server.py        panel WWW, bez zależności poza Pythonem
-panel/index.html       interfejs panelu, jeden plik
-panel/arms.py          serwa: poza, diagnostyka, strojenie, ruch ręczny
-panel/render.py        model SO-101 w danej pozie (render MuJoCo)
-sim/env.py             scena MuJoCo, kamery, scenariusze, warunki sukcesu
-sim/real_robot.py      prawdziwy follower i kamery, interfejs jak w sim
-sim/record.py          nagrywanie demonstracji do datasetu LeRobot
-sim/train_wrapper.py   lerobot-train ze sterowaniem na żywo
-sim/evaluate.py        test modelu w sim albo na followerze
-sim/config.py          ustawienia sprzętu (config.json)
-docs/make_images.py    odtwarza grafiki z tego README
-SO-ARM100/             model ramienia (submoduł git)
+None of these need hardware:
+
+```bash
+python sim/env.py               # all built-in tasks: build, random scenes start unsolved, success fires (writes sim/preview.png)
+python sim/test_real_robot.py   # 2-arm recording with a fake leader and follower
+python sim/test_dataset.py      # writes and reloads a short dataset with the real schema
+python panel/arms.py            # servo unit conversion
+python panel/render.py          # the model renders from a request thread
+python tasks/_check.py          # every task in tasks/
 ```
 
-Testy bez sprzętu: `python sim/env.py` (scenariusze symulatora), `python sim/test_real_robot.py`
-(nagrywanie w trybie 2 ramion na atrapach leadera i followera), `python panel/arms.py` (przeliczanie jednostek serw).
+There is no CI configuration yet.
 
-## Gdy coś nie działa
+## Deployment
 
-| Objaw | Co zrobić |
-|---|---|
-| „Port … nie jest widoczny” | Podłącz USB i zasilanie serw. W Konfiguracji kliknij „Odśwież listę portów” i wybierz port. |
-| „Odpowiada 4/6 serw” | Sprawdź kabel między serwami i zasilacz. W Ramiona → Diagnostyka widać, który silnik milczy. |
-| „Nieskalibrowane” | Ramiona → Kalibruj. |
-| „Port zajęty” | Zamknij inne programy używające ramienia (np. skrypt w terminalu, okno kalibracji). |
-| Czerwona temperatura | Daj serwom ostygnąć; zmniejsz limit momentu lub P w Strojeniu. |
-| Kamera nie działa | Konfiguracja → Podgląd, sprawdź numer; zmień rozdzielczość, jeśli kamera nie ma 640×480. |
+None: the panel is a local tool. It binds to 127.0.0.1 and talks to hardware on the same machine.
 
-## Licencja
+## Contributing
 
-MIT, zobacz [LICENSE](LICENSE). Model ramienia w `SO-ARM100/` ma własną licencję (Apache-2.0, TheRobotStudio).
+Bug reports, new tasks and results are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). A new task is one
+file in `tasks/` ([how](tasks/README.md)); a new UI language is one JSON file in `panel/lang/`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The arm model in `SO-ARM100/` has its own license (Apache-2.0, TheRobotStudio).

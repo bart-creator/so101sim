@@ -44,7 +44,7 @@ def scenarios():
     sys.path.insert(0, str(HERE.parent / "sim"))
     import mujoco
     from env import PickPlaceEnv
-    from scenarios import SCENARIOS
+    from scenarios import BUILTIN as SCENARIOS  # the nine built-in tasks; tasks/ examples are not part of the grid
     from PIL import ImageFont
     try:
         font = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 26)
