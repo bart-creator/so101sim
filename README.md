@@ -2,81 +2,67 @@
 
 # SO-101 · nauka robota z demonstracji
 
-**Symulator MuJoCo + prawdziwe ramię · nagrywanie · trening ACT · test · diagnostyka silników**
+Nagrywaj demonstracje ramieniem SO-101, trenuj model ACT i testuj go w MuJoCo albo na prawdziwym ramieniu.
 
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![LeRobot 0.7](https://img.shields.io/badge/LeRobot-0.7-FFD21E?logo=huggingface&logoColor=black)](https://github.com/huggingface/lerobot)
 [![MuJoCo](https://img.shields.io/badge/MuJoCo-3.x-0A7BBB)](https://mujoco.org/)
-[![Platforma](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-555)](#instalacja)
+[![Testowane na Windows](https://img.shields.io/badge/testowane-Windows-555)](#instalacja)
 [![Licencja MIT](https://img.shields.io/badge/licencja-MIT-green)](LICENSE)
 
-<img src="docs/start.png" width="760" alt="Ekran startowy panelu: wybór trybu i oba ramiona na żywo">
+<img src="docs/hero.png" width="820" alt="Model SO-101 renderowany w panelu: leader (fioletowy) i follower (żółty)">
 
 </div>
 
-Pokazujesz robotowi zadanie ramieniem **leader** i nagrywasz udane próby. Na tych nagraniach trenujesz model
-[ACT](https://github.com/huggingface/lerobot) z LeRobot, a na koniec sprawdzasz, jak model radzi sobie sam.
-Wszystko obsługujesz z jednego lokalnego panelu w przeglądarce.
+Ramieniem leader pokazujesz robotowi zadanie i nagrywasz udane próby. Na tych nagraniach trenujesz model
+[ACT](https://github.com/huggingface/lerobot) z LeRobot, a potem sprawdzasz, jak radzi sobie sam: w symulatorze
+albo na prawdziwym ramieniu follower. Wszystkim steruje lokalny panel w przeglądarce.
 
-## Zrzuty ekranu
-
-| 1 · Dane | 2 · Trening |
-|---|---|
-| <img src="docs/dane.png" alt="Datasety: liczba epizodów, długości, podgląd klatek"> | <img src="docs/trening.png" alt="Trening ACT: wykres straty L1, postęp, jakość"> |
-| **3 · Test** | **Scenariusze w symulatorze** (kamera przednia \| na nadgarstku) |
-| <img src="docs/test.png" alt="Wyniki testów: procent udanych prób, każda próba jako kwadrat"> | <img src="sim/preview.png" alt="Dziewięć scenariuszy w symulatorze"> |
-
-Zrzuty z prawdziwych danych i treningów. Wyjątek: na ekranie Start (u góry) ramiona nie były podłączone, więc
-pokazuje przykładową pozę wyliczoną z modelu ramienia.
-
-## Pierwsze wyniki
-
-Model ACT (52 M parametrów, ResNet-18), wytrenowany na RTX 2060, test w symulatorze na scenach innych niż w treningu:
-
-| Scenariusz | Demonstracje | Kroki treningu | Wynik |
-|---|---|---|---|
-| Klocek do pojemnika | 50 | 6 000 | 3 z 10 |
-| Dwa klocki do pojemnika | 100 | 12 000 | 2 z 5 |
-
-To wczesne wyniki na małych próbach. Więcej demonstracji i dłuższy trening zwykle je poprawiają. Jeśli uzyskasz
-lepsze, otwórz zgłoszenie z wynikiem: dopiszemy je tutaj.
-
-> **EN:** Teach an SO-101 arm by demonstration. Drive a MuJoCo simulation (1 arm: leader only) or a real follower arm
+> EN: Teach an SO-101 arm by demonstration. Drive a MuJoCo simulation (1 arm: leader only) or a real follower arm
 > (2 arms: leader + follower, two USB cameras), record successful demos as a LeRobot dataset, train an ACT policy and
-> evaluate it, in sim or on the real follower, all from a local web panel. Polish UI.
+> evaluate it, in sim or on the real follower, from a local web panel. Polish UI.
 
-## Co jest w panelu
+## Panel
 
-| Zakładka | Do czego |
-|---|---|
-| **Start** | Wybór trybu: *Nauka w symulatorze*, *Nauka na prawdziwym robocie*, *Eksperyment i diagnostyka*. Oba ramiona na żywo jako model 3D (przeciągnij, żeby obrócić) z wartościami stawów. Podpowiedź następnego kroku. |
-| **Ramiona** | Wszystko o jednym ramieniu: diagnostyka 6 silników (pozycja, temperatura, napięcie, obciążenie, prąd, błędy), moment wł./wył. per silnik, strojenie (P/I/D, przyspieszenie, limit momentu), sterowanie suwakami, pozycja zero, kalibracja, nadawanie numerów silnikom, lustro leader → follower. |
-| **1 · Dane** | Nagrywanie demonstracji, przegląd datasetów, podgląd klatek. |
-| **2 · Trening** | Trening ACT z wykresami straty, limitem GPU, zapisem punktu kontrolnego na żądanie. |
-| **3 · Test** | Test modelu: w symulatorze automatycznie, na followerze z oceną klawiszem. |
-| **⚙ Konfiguracja** | Porty, nazwy ramion, kamery (z podglądem), bezpieczeństwo i PID followera. |
+<img src="docs/start.png" alt="Ekran Start: wybór trybu i oba ramiona jako model 3D w aktualnej pozycji">
+
+Start: wybór trybu i oba ramiona jako model SO-101 (siatki CAD, render MuJoCo) w pozycji, w której właśnie są.
+Widok obracasz myszą.
+
+<img src="docs/ramiona.png" alt="Zakładka Ramiona: model, suwaki stawów, odczyty sześciu silników, strojenie">
+
+Ramiona: odczyty każdego silnika (temperatura, napięcie, obciążenie, prąd, błędy), moment włączany osobno dla
+każdego serwa, strojenie P/I/D, suwaki stawów, kalibracja i nadawanie numerów silnikom.
+
+<sub>Zrzuty zrobione bez podłączonych ramion, z przykładową pozą i odczytami. Bez ramion panel pokazuje wyszarzony model i komunikat.</sub>
+
+Pozostałe zakładki: Dane (nagrywanie, przegląd datasetów, podgląd klatek), Trening (ACT z wykresem straty,
+limitem GPU, zapisem checkpointu na żądanie), Test (w symulatorze automatycznie, na followerze z oceną klawiszem)
+i Konfiguracja (porty, kamery z podglądem, bezpieczeństwo i PID followera).
+
+## Scenariusze
+
+<img src="docs/scenarios.png" alt="Dziewięć scenariuszy w symulatorze, widok z kamery przedniej">
+
+Dziewięć zadań w symulatorze, każde z losowym ustawieniem obiektów i automatycznym sprawdzaniem sukcesu.
+Obrazy pochodzą z kamery przedniej, tej samej, z której model uczy się w nagraniach.
 
 ## Dwa tryby
 
-| | **1 ramię · symulator** | **2 ramiona · leader + follower** |
+| | 1 ramię, symulator | 2 ramiona, leader i follower |
 |---|---|---|
-| Sprzęt | ramię leader SO-101 | leader + follower SO-101, 2 kamery USB |
+| Sprzęt | ramię leader SO-101 | leader i follower SO-101, 2 kamery USB |
 | Nagrywanie | leader steruje ramieniem w MuJoCo | leader steruje prawdziwym followerem |
-| Sukces próby | wykrywany automatycznie | zaznaczasz klawiszem **S** |
-| Kamery | wirtualne: przednia + na nadgarstku | prawdziwe: przednia + na nadgarstku |
-| Trening | ACT (LeRobot) | ten sam ACT, ten sam format danych |
-| Test modelu | losowe sceny w symulatorze, wynik liczony sam | na followerze: SPACJA = start, S/F = udana/nieudana |
+| Sukces próby | wykrywany automatycznie | zaznaczasz klawiszem |
+| Test modelu | losowe sceny, wynik liczony sam | na followerze, oceniasz klawiszem |
 
-Oba tryby zapisują dane w tym samym formacie (stan 6 stawów, akcja 6 stawów, 2 obrazy 320×240, 30 Hz). Trening
-jest więc identyczny. Każdy dataset pamięta swój tryb (`robot.txt`), więc test sam uruchamia się tam, gdzie
-nagrywano.
-
-Scenariusze: klocek do pojemnika, klocek na klocku, przepchnij na pole, naciśnij przycisk, postaw na polu,
-dwa klocki do pojemnika, wieża z trzech, przewróć klocek, podnieś i potrzymaj.
+Oba tryby zapisują dane w tym samym formacie (stan 6 stawów, akcja 6 stawów, 2 obrazy 320×240, 30 Hz), więc
+trening jest ten sam. Dataset pamięta swój tryb (`robot.txt`) i test sam uruchamia się tam, gdzie nagrywano.
 
 ## Instalacja
 
 Potrzebujesz Pythona 3.12 i Gita. Do treningu przyda się karta NVIDIA (na CPU też działa, ale bardzo wolno).
+Projekt jest sprawdzony na Windows; skrypty startowe dla Linuxa i macOS są, ale nie były testowane.
 
 ```bash
 git clone --recursive https://github.com/bart-creator/so101sim.git
@@ -99,27 +85,26 @@ Panel otworzy się w przeglądarce pod `http://127.0.0.1:8765`. Działa tylko lo
 
 ### Pierwsze kroki w panelu
 
-1. **⚙ Konfiguracja.** Wybierz tryb (1 albo 2 ramiona) i porty USB z listy. Nie wiesz, który port jest który?
+1. Konfiguracja. Wybierz tryb (1 albo 2 ramiona) i porty USB z listy. Nie wiesz, który port jest który?
    Odłącz jedno ramię i kliknij „Odśwież listę portów”: zniknie jego port.
-2. **Ramiona → numery silników i kalibracja.** Nowe, dopiero złożone ramię najpierw potrzebuje „Ustaw numery
+2. Ramiona, numery silników i kalibracja. Nowe, dopiero złożone ramię najpierw potrzebuje „Ustaw numery
    silników”, a potem „Kalibruj”. Każda z tych operacji otwiera okno konsoli z instrukcjami. Kalibrację robisz raz
    na ramię.
-3. **Kamery (tryb 2 ramion).** Wpisz numery kamer i kliknij „Podgląd”, żeby sprawdzić, która jest przednia, a
+3. Kamery (tryb 2 ramion). Wpisz numery kamer i kliknij „Podgląd”, żeby sprawdzić, która jest przednia, a
    która na nadgarstku.
-4. **Start.** Poruszaj ramieniem. Model 3D powinien się ruszać razem z nim.
-5. **1 · Dane → 2 · Trening → 3 · Test.** Ekran Start zawsze podpowiada następny krok.
+4. Start. Poruszaj ramieniem. Model 3D powinien się ruszać razem z nim.
+5. Dane, Trening, Test. Ekran Start podpowiada następny krok.
 
 ### Klawisze
 
 | | Symulator (okno 3D) | 2 ramiona (okno kamer) |
 |---|---|---|
-| Start nagrania | SPACJA | SPACJA |
-| Udana próba | wykrywa sam | **S** |
-| Odrzuć próbę | D | D |
+| Start nagrania lub próby testu | SPACJA | SPACJA |
+| Udana próba | wykrywa sam | S |
+| Nieudana próba (test) | wykrywa sam | F |
+| Odrzuć nagranie | D | D |
 | Nowa losowa scena | R | ustawiasz ręcznie na stole |
 | Koniec i zapis | zamknij okno | zamknij okno |
-
-Podczas testu modelu na followerze: SPACJA zaczyna próbę, **S** oznacza ją jako udaną, **F** jako nieudaną.
 
 ### Wszystkie ustawienia (`config.json`)
 
@@ -141,12 +126,12 @@ Kalibracje ramion trzyma LeRobot w `~/.cache/huggingface/lerobot/calibration/`.
 ### Ile danych?
 
 Cel to około 50 udanych epizodów na scenariusz. Na 30 można już spróbować trenować. Trening 20 000 kroków
-z batchem 16 na RTX 2060 trwa kilka godzin. Trening możesz spowolnić (limit GPU), zapisać punkt kontrolny w każdej
+z batchem 16 na RTX 2060 trwa kilka godzin. Trening możesz spowolnić (limit GPU), zapisać checkpoint w każdej
 chwili albo zakończyć wcześniej.
 
 ## Bezpieczeństwo prawdziwego ramienia
 
-- Follower w każdym kroku (1/30 s) rusza się najwyżej o 10°. Chroni to przed gwałtownymi skokami modelu.
+- Follower w każdym kroku (1/30 s) rusza się najwyżej o 10°, więc nie skoczy, nawet gdy model zwróci odległą pozycję.
 - Po zakończeniu zadania silniki followera są wyłączane i ramię opada. **Przytrzymaj je.**
 - Przy pierwszych testach modelu trzymaj rękę przy wyłączniku zasilania.
 
@@ -159,20 +144,25 @@ python record.py --root ../datasets/moje --scenario pickplace --robot real --tar
 python evaluate.py --checkpoint ../outputs/<run>/checkpoints/<krok>/pretrained_model --dataset-root ../datasets/moje
 ```
 
-Trening: `train.ps1 -Dataset moje` (Windows) albo `lerobot-train` z tymi samymi argumentami.
+Trening (z katalogu repozytorium): `.\train.ps1 -Dataset moje` na Windows. Na innych systemach uruchom `lerobot-train`
+z argumentami z [`train.ps1`](train.ps1).
 Porty, nazwy ramion i numery kamer skrypty biorą z `config.json` (zapisuje go panel; wzór w `sim/config.py`).
 
 ## Struktura
 
 ```
-panel/          lokalny panel WWW: server.py (biblioteka standardowa), index.html, arms.py (serwa: poza, diagnostyka, strojenie)
-sim/env.py      scena MuJoCo, kamery, scenariusze i warunki sukcesu
-sim/real_robot.py   prawdziwy follower + kamery USB z tym samym interfejsem co symulator
-sim/record.py   nagrywanie demonstracji (sim / real) do datasetu LeRobot
-sim/train_wrapper.py   lerobot-train + sterowanie na żywo (limit GPU, zapis, koniec)
-sim/evaluate.py test modelu (sim: wynik automatyczny, real: oceniasz klawiszem)
-sim/config.py   ustawienia sprzętu tego komputera (config.json)
-SO-ARM100/      model ramienia (submoduł git)
+panel/server.py        panel WWW, bez zależności poza Pythonem
+panel/index.html       interfejs panelu, jeden plik
+panel/arms.py          serwa: poza, diagnostyka, strojenie, ruch ręczny
+panel/render.py        model SO-101 w danej pozie (render MuJoCo)
+sim/env.py             scena MuJoCo, kamery, scenariusze, warunki sukcesu
+sim/real_robot.py      prawdziwy follower i kamery, interfejs jak w sim
+sim/record.py          nagrywanie demonstracji do datasetu LeRobot
+sim/train_wrapper.py   lerobot-train ze sterowaniem na żywo
+sim/evaluate.py        test modelu w sim albo na followerze
+sim/config.py          ustawienia sprzętu (config.json)
+docs/make_images.py    odtwarza grafiki z tego README
+SO-ARM100/             model ramienia (submoduł git)
 ```
 
 Testy bez sprzętu: `python sim/env.py` (scenariusze symulatora), `python sim/test_real_robot.py`

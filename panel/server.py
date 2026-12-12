@@ -92,38 +92,11 @@ def release_arms():
     ARMS.close_all()
 
 
-# forward kinematics of the SO-101 model, to draw each arm's pose in the panel
-_fk = {"lock": threading.Lock()}
-
-
-def arm_points(units):
-    """3D points (m) of the arm skeleton for joint values in LeRobot units (deg, gripper 0..100); None for missing ones."""
-    import mujoco
-    import numpy as np
-    from env import ROBOT, action_to_ctrl
-    with _fk["lock"]:
-        if "m" not in _fk:
-            m = mujoco.MjModel.from_xml_path(str(ROBOT))
-            d = mujoco.MjData(m)
-            q = [m.joint(j).qposadr[0] for j in JOINTS_EN]
-            d.qpos[q] = action_to_ctrl(np.zeros(6))  # gripper closed: the moving jaw tip meets the fixed one
-            mujoco.mj_forward(m, d)
-            jaw = m.body("moving_jaw_so101_v1").id
-            off = d.xmat[jaw].reshape(3, 3).T @ (d.site("gripperframe").xpos - d.xpos[jaw])
-            _fk.update(m=m, d=d, q=q, jaw=jaw, off=off)
-        m, d = _fk["m"], _fk["d"]
-        d.qpos[_fk["q"]] = action_to_ctrl([0 if v is None else v for v in units])
-        mujoco.mj_forward(m, d)
-        pts = [d.xpos[m.body(b).id] for b in ("base", "shoulder", "upper_arm", "lower_arm", "wrist", "gripper")]
-        pts += [d.site("gripperframe").xpos, d.xpos[_fk["jaw"]] + d.xmat[_fk["jaw"]].reshape(3, 3) @ _fk["off"], d.xpos[_fk["jaw"]]]
-        return [[round(float(c), 4) for c in p] for p in pts]
-
-
 JOINTS_EN = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
 
 
-def arm_state(role, cfg=None, points=False):
-    """Live state of one physical arm: there / answering / calibrated, joint values and (points=True) its 3D pose."""
+def arm_state(role, cfg=None):
+    """Live state of one physical arm: there / answering / calibrated, joint values."""
     from serial.tools import list_ports
     cfg = cfg or config.load()
     port = cfg[role + "_port"]
@@ -146,8 +119,6 @@ def arm_state(role, cfg=None, points=False):
         out.update(state="ok", detail=f"Połączone ({port}), ale nieskalibrowane. Kalibracja: zakładka Ramiona.")
     else:
         out.update(state="ok", detail=f"Połączone, {port}, wszystkie 6 serw odpowiada.")
-    if points and v["calibrated"] and ok == 6:
-        out["points"] = arm_points(v["units"])
     return out
 
 
@@ -625,12 +596,22 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
             cfg = config.load()
             routes = {"/api/status": lambda: {"v": 5, "gpu": gpu(), "job": job_info(), "mode": cfg["mode"]},
-                      "/api/arms": lambda: {r: arm_state(r, cfg, points=True) for r in ("leader", "follower")},
+                      "/api/arms": lambda: {r: arm_state(r, cfg) for r in ("leader", "follower")},
                       "/api/arm/diag": lambda: arm_diag(q.get("arm")),
                       "/api/config": lambda: {"config": cfg, "ports": ports()},
                       "/api/scenarios": lambda: SCENARIOS, "/api/datasets": datasets, "/api/runs": runs, "/api/results": results}
             if u.path in routes:
                 return self.send(200, routes[u.path]())
+            if u.path == "/api/render":  # the real SO-101 model in a pose, as a JPEG (panel/render.py)
+                import render
+                try:
+                    units = [float(x) for x in q.get("units", "").split(",")]
+                    assert len(units) == 6
+                    size = tuple(int(x) for x in q.get("size", "480x384").split("x"))
+                    img = render.render(units, float(q.get("az", 140)), float(q.get("el", -20)), size, q.get("role", "follower"))
+                except (ValueError, AssertionError):
+                    raise Bad("Nieprawidłowe parametry podglądu.")
+                return self.send(200, img, "image/jpeg")
             if u.path == "/api/camera":
                 return self.send(200, camera_jpeg(q.get("i")), "image/jpeg")
             if u.path == "/api/preview":

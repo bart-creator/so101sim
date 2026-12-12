@@ -24,3 +24,4 @@ __pycache__/
 /sim/env_old_tmp.py
 /sim/*.png
 !/sim/preview.png
+/panel/render_check.jpg
