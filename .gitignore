@@ -1,0 +1,26 @@
+# Python venv created in the repo root (and the usual .venv)
+/Lib/
+/Include/
+/Scripts/
+/share/
+/pyvenv.cfg
+/.venv/
+__pycache__/
+
+# data, models, results: large and machine-specific
+/datasets/
+/outputs/
+/panel_runs/
+/results/
+/panel/logs/
+/panel/cache/
+*.log
+
+# machine-specific settings (ports, cameras): made by the panel
+/config.json
+
+# local leftovers
+/calibrate_leader.ps1
+/sim/env_old_tmp.py
+/sim/*.png
+!/sim/preview.png

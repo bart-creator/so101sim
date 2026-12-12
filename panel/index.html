@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SO-101 · Panel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M9 23l6-9 6 3 3-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#f3f4fa; --card:#fff; --ink:#171c28; --mute:#697386; --line:#e4e7f0; --accent:#4f46e5; --accent2:#7c3aed; --accent-soft:#eeecfe;
+          --ok:#0f9d58; --ok-soft:#e2f5ea; --warn:#b76e00; --warn-soft:#fdf0d5; --bad:#d92d20; --bad-soft:#fde8e6; --r:16px;
+          --shadow:0 1px 2px rgba(23,28,40,.05), 0 4px 16px rgba(23,28,40,.04); }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg) radial-gradient(900px 300px at 50% -80px, #e4e1fd 0%, transparent 70%) no-repeat; color:var(--ink);
+         font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif; -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1180px; margin:0 auto; padding:0 24px; }
+  header { position:sticky; top:0; z-index:5; background:rgba(243,244,250,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+  .bar { display:flex; align-items:center; gap:18px; padding:12px 0; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; letter-spacing:-.02em; }
+  .mark { width:32px; height:32px; border-radius:9px; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:grid; place-items:center; box-shadow:0 4px 12px rgba(79,70,229,.35); }
+  nav { display:flex; gap:4px; background:#e9ebf5; padding:4px; border-radius:12px; }
+  nav button { border:0; background:none; padding:7px 15px; border-radius:9px; font:inherit; font-size:14px; color:var(--mute); cursor:pointer; font-weight:600; display:flex; align-items:center; gap:7px; }
+  nav button i { font-style:normal; width:20px; height:20px; border-radius:50%; background:#d9dcea; color:#fff; font-size:11px; display:grid; place-items:center; }
+  nav button:hover { color:var(--ink); } nav button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(23,28,40,.12); } nav button.on i { background:var(--accent); }
+  .chips { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { display:flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; background:#fff; border:1px solid var(--line); font-size:12.5px; white-space:nowrap; color:var(--mute); }
+  .chip b { color:var(--ink); font-weight:600; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#b3b9c7; flex:none; }
+  .dot.ok { background:var(--ok); box-shadow:0 0 0 3px var(--ok-soft); } .dot.busy { background:var(--warn); box-shadow:0 0 0 3px var(--warn-soft); }
+  .dot.bad { background:var(--bad); box-shadow:0 0 0 3px var(--bad-soft); } .dot.run { background:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  main { padding:26px 0 60px; }
+  .tab { display:none; animation:fade .25s; } .tab.on { display:block; } @keyframes fade { from { opacity:0; transform:translateY(4px); } }
+  h1 { font-size:22px; letter-spacing:-.02em; margin:0 0 4px; } .lead { color:var(--mute); margin:0 0 20px; max-width:720px; }
+  .grid { display:grid; gap:16px; } .g3 { grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); } .g2 { grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); }
+  .split { grid-template-columns:minmax(300px,360px) 1fr; align-items:start; } @media (max-width:820px) { .split { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:20px; box-shadow:var(--shadow); }
+  .card h2 { margin:0 0 3px; font-size:16px; letter-spacing:-.01em; } .sub { margin:0 0 4px; color:var(--mute); font-size:13.5px; }
+  .next { display:flex; align-items:center; gap:18px; padding:18px 22px; border-radius:var(--r); color:#fff; margin-bottom:16px; flex-wrap:wrap;
+          background:linear-gradient(120deg,var(--accent),var(--accent2)); box-shadow:0 8px 24px rgba(79,70,229,.28); }
+  .next .t { flex:1; min-width:240px; } .next small { opacity:.8; font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; font-weight:600; } .next b { display:block; font-size:18px; margin-top:2px; letter-spacing:-.01em; }
+  .next button { background:#fff; color:var(--accent); border:0; padding:10px 18px; border-radius:10px; font:inherit; font-weight:700; cursor:pointer; }
+  .step { position:relative; display:flex; flex-direction:column; gap:6px; } .step .no { width:26px; height:26px; border-radius:50%; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; font-weight:700; font-size:13px; }
+  .step .top { display:flex; align-items:center; gap:10px; } .step .top h2 { margin:0; } .step .top .pill { margin-left:auto; }
+  .metric { font-size:30px; font-weight:700; letter-spacing:-.03em; margin-top:6px; line-height:1.1; } .metric small { font-size:14px; font-weight:500; color:var(--mute); letter-spacing:0; }
+  .step button.link { margin-top:auto; align-self:flex-start; background:none; border:0; color:var(--accent); font:inherit; font-weight:600; cursor:pointer; padding:8px 0 0; }
+  label { display:block; font-size:12.5px; color:var(--mute); margin:14px 0 5px; font-weight:600; }
+  input, select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fff; color:var(--ink); }
+  input:focus, select:focus { outline:3px solid var(--accent-soft); border-color:var(--accent); }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .check { display:flex; align-items:center; gap:9px; margin-top:14px; font-size:14px; color:var(--ink); font-weight:400; } .check input { width:auto; }
+  button.btn { margin-top:18px; width:100%; padding:12px; border:0; border-radius:11px; background:linear-gradient(120deg,var(--accent),var(--accent2)); color:#fff; font:inherit; font-weight:700; cursor:pointer; box-shadow:0 4px 12px rgba(79,70,229,.25); transition:.15s; }
+  button.btn:hover { filter:brightness(1.07); transform:translateY(-1px); } button.btn:disabled { background:#c9cdd9; box-shadow:none; cursor:not-allowed; transform:none; filter:none; }
+  button.btn.ghost { background:#eef0f7; color:var(--ink); box-shadow:none; } button.btn.stop { background:var(--bad); box-shadow:none; }
+  .hint { margin-top:14px; font-size:13px; color:var(--mute); background:#f6f7fb; padding:11px 13px; border-radius:10px; border:1px solid var(--line); }
+  kbd { background:#fff; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 6px; font:600 12px ui-monospace,Consolas,monospace; color:var(--ink); }
+  .rec { display:none; margin-bottom:16px; padding:16px 20px; border-radius:var(--r); background:var(--bad-soft); border:1px solid #f6c9c4; color:#8a1f15; } .rec b { display:block; margin-bottom:4px; }
+  .joints { display:grid; gap:10px; margin-top:14px; } .joint { display:grid; grid-template-columns:118px 1fr 40px; align-items:center; gap:10px; font-size:13px; color:var(--mute); }
+  .track { height:8px; background:#edf0f7; border-radius:99px; overflow:hidden; } .fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:99px; transition:width .25s; }
+  .joint b { color:var(--ink); text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  .stats { display:flex; gap:26px; flex-wrap:wrap; margin:12px 0 16px; } .stats b { display:block; font-size:22px; letter-spacing:-.02em; line-height:1.2; } .muted { color:var(--mute); } .small { font-size:12.5px; }
+  .bars { display:flex; align-items:flex-end; gap:3px; height:60px; margin-top:6px; } .bars i { flex:1; background:linear-gradient(var(--accent2),var(--accent)); opacity:.7; border-radius:3px 3px 0 0; min-width:3px; } .bars i:hover { opacity:1; }
+  .dots { display:flex; gap:5px; flex-wrap:wrap; margin-top:12px; } .dots i { width:13px; height:13px; border-radius:4px; background:var(--ok); } .dots i.f { background:#eab4ae; }
+  .prog { height:9px; background:#edf0f7; border-radius:99px; overflow:hidden; margin:12px 0 5px; } .prog > div { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:99px; transition:width .5s; }
+  .preview { width:100%; border-radius:12px; margin-top:14px; display:block; border:1px solid var(--line); }
+  .pill { display:inline-block; padding:2px 10px; border-radius:99px; font-size:12px; font-weight:700; background:#eef0f7; color:var(--mute); white-space:nowrap; }
+  .pill.ok { background:var(--ok-soft); color:var(--ok); } .pill.warn { background:var(--warn-soft); color:var(--warn); } .pill.bad { background:var(--bad-soft); color:var(--bad); } .pill.run { background:var(--accent-soft); color:var(--accent); }
+  svg.chart { width:100%; height:120px; margin-top:10px; background:#fafbff; border-radius:10px; border:1px solid var(--line); } .empty { color:var(--mute); text-align:center; padding:34px 10px; }
+  .run { padding:16px 0; border-top:1px solid var(--line); } .run:first-child { border-top:0; padding-top:4px; } .run .h { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .run .h b { font-size:15px; }
+  .run .h button { margin-left:auto; background:var(--accent-soft); color:var(--accent); border:0; padding:6px 12px; border-radius:8px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+  .res .big { font-size:38px; font-weight:800; letter-spacing:-.03em; line-height:1; margin:6px 0; } .res .big small { font-size:15px; font-weight:600; color:var(--mute); letter-spacing:0; }
+  .live { display:none; margin-bottom:16px; border:1px solid #cfcaf9; background:linear-gradient(180deg,#f7f6ff,#fff); }
+  .live .hd { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .live .hd b { font-size:16px; }
+  .live .nums { display:flex; gap:26px; flex-wrap:wrap; margin:12px 0 2px; } .live .nums b { display:block; font-size:21px; letter-spacing:-.02em; line-height:1.2; }
+  .ctl { margin-top:16px; padding-top:14px; border-top:1px solid var(--line); display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); align-items:start; }
+  .ctl .box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .ctl .box b { font-size:14px; } .ctl .box p { margin:4px 0 0; font-size:12.5px; color:var(--mute); }
+  input[type=range] { padding:0; height:6px; margin:12px 0 4px; accent-color:var(--accent); border:0; }
+  .rl { display:flex; justify-content:space-between; font-size:12px; color:var(--mute); }
+  button.small { margin-top:10px; width:auto; padding:8px 14px; font-size:13.5px; border-radius:9px; }
+  button.warnbtn { background:var(--warn-soft); color:var(--warn); box-shadow:none; } button.warnbtn.sure { background:var(--warn); color:#fff; }
+  details { margin-top:12px; font-size:13.5px; border:1px solid var(--line); border-radius:10px; background:#fafbff; } details summary { cursor:pointer; padding:9px 12px; font-weight:600; color:var(--accent); }
+  details div { padding:0 12px 12px; color:var(--mute); } details b { color:var(--ink); }
+  .chartbox { position:relative; margin-top:12px; } .chartbox svg { width:100%; height:auto; display:block; background:#fafbff; border:1px solid var(--line); border-radius:12px; }
+  .tip { position:absolute; pointer-events:none; background:#171c28; color:#fff; font-size:12px; padding:5px 9px; border-radius:7px; white-space:nowrap; transform:translate(-50%,-120%); display:none; z-index:2; }
+  .seg { display:inline-flex; background:#eceef6; border-radius:9px; padding:3px; gap:2px; } .seg button { border:0; background:none; padding:4px 11px; font:inherit; font-size:12.5px; color:var(--mute); border-radius:7px; cursor:pointer; font-weight:600; }
+  .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .verdict { margin-top:10px; padding:10px 13px; border-radius:10px; font-size:13.5px; background:#f1f3fa; } .verdict.ok { background:var(--ok-soft); color:#0a6b3b; } .verdict.warn { background:var(--warn-soft); color:var(--warn); } .verdict.bad { background:var(--bad-soft); color:var(--bad); }
+  .trgrid { display:grid; grid-template-columns:300px minmax(0,1fr); gap:18px; align-items:start; } @media (max-width:860px) { .trgrid { grid-template-columns:1fr; } }
+  .rlist { display:flex; gap:10px; overflow-x:auto; padding:2px 2px 10px; margin:0 -2px; }
+  .ritem { flex:0 0 auto; min-width:168px; text-align:left; background:#fff; border:1.5px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer; font:inherit; color:var(--ink); box-shadow:none; }
+  .ritem:hover { border-color:#c9c5f3; } .ritem.on { border-color:var(--accent); background:var(--accent-soft); }
+  .ritem b { display:block; font-size:13.5px; margin-bottom:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:150px; }
+  .ritem .m { display:flex; justify-content:space-between; align-items:flex-end; gap:8px; font-size:12px; color:var(--mute); } .ritem svg { width:64px; height:22px; }
+  .dh { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 2px; } .dh h2 { margin:0; font-size:18px; } .dh .seg { margin-left:auto; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin:14px 0 4px; }
+  .tile { background:#f7f8fd; border:1px solid var(--line); border-radius:12px; padding:11px 13px; } .tile b { display:block; font-size:21px; letter-spacing:-.02em; line-height:1.15; } .tile span { font-size:12px; color:var(--mute); }
+  .tile.good b { color:var(--ok); }
+  .cks { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; } .ck { background:#fff; border:1px solid var(--line); border-radius:10px; padding:6px 6px 6px 12px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); box-shadow:none; display:inline-flex; gap:10px; align-items:center; }
+  .ck i { font-style:normal; background:var(--accent-soft); color:var(--accent); border-radius:7px; padding:3px 9px; font-weight:700; font-size:12.5px; } .ck:hover { border-color:var(--accent); }
+  .live .lp { margin-left:auto; font-size:26px; font-weight:800; letter-spacing:-.03em; }
+  .live .ctl { grid-template-columns:1fr 1fr; margin-top:14px; padding-top:14px; } .live .ctl .box { display:flex; flex-direction:column; justify-content:space-between; }
+  .live .ctl .box button { margin-top:8px; align-self:flex-start; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 0; } .chips span { background:#f1f3fa; border-radius:99px; padding:3px 11px; font-size:12px; color:#4a5168; font-weight:600; }
+  .chartbar { margin:16px 0 4px; min-height:4px; } .grp { margin:20px 0 0; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
+  .legend { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:var(--mute); margin:6px 0 0 4px; } .legend i { display:inline-block; width:14px; height:3px; border-radius:2px; margin-left:8px; } .legend i:first-child { margin-left:0; } .legend i.o { width:9px; height:9px; border:2px solid #16a34a; background:#fff; border-radius:50%; }
+  .chartbox svg { background:#fff; border:1px solid var(--line); border-radius:14px; }
+  .delbtn { margin-left:auto; background:var(--bad-soft); color:var(--bad); border:0; border-radius:9px; padding:7px 13px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; box-shadow:none; } .delbtn.sure, .cx.sure { background:var(--bad); color:#fff; }
+  .ckw { display:inline-flex; gap:4px; } .cx { background:#fff; border:1px solid var(--line); border-radius:10px; padding:0 11px; color:var(--bad); font:inherit; font-size:15px; font-weight:700; cursor:pointer; box-shadow:none; } .cx:hover { background:var(--bad-soft); }
+  #ctx { position:fixed; z-index:50; min-width:220px; background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 12px 32px rgba(20,24,50,.18); padding:6px; display:none; }
+  #ctx button { display:block; width:100%; text-align:left; background:none; border:0; box-shadow:none; color:var(--ink); font:inherit; font-size:14px; padding:8px 11px; border-radius:8px; cursor:pointer; }
+  #ctx button:hover:not(:disabled) { background:var(--accent-soft); } #ctx button:disabled { color:#b4b9c8; cursor:default; }
+  #ctx button.danger { color:var(--bad); } #ctx button.danger:hover:not(:disabled) { background:var(--bad-soft); } #ctx button.danger.sure { background:var(--bad); color:#fff; }
+  #ctx hr { border:0; border-top:1px solid var(--line); margin:5px 2px; } #ctx .hd { font-size:12px; font-weight:800; color:var(--mute); padding:6px 11px 4px; }
+  #ctx input { width:100%; margin:4px 0; } #ctx .row2 { display:flex; gap:6px; padding:2px 5px 5px; } #ctx .row2 button { width:auto; background:var(--accent); color:#fff; text-align:center; }
+  .btnrow { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; } .btnrow .btn { margin:0; }
+  .tip { line-height:1.5; padding:7px 11px; transform:translateX(-50%) !important; }
+  span.pill.run { padding:2px 10px; border:0; }  /* .run is also the run-card class */
+  #toast { position:fixed; right:22px; top:84px; z-index:20; display:flex; flex-direction:column; gap:8px; }
+  .toast { background:#171c28; color:#fff; padding:11px 16px; border-radius:11px; box-shadow:0 8px 24px rgba(0,0,0,.25); font-size:14px; animation:fade .25s; max-width:340px; } .toast.bad { background:var(--bad); } .toast.ok { background:var(--ok); }
+  .modeseg { display:flex; gap:8px; margin:0 0 16px; flex-wrap:wrap; } .modeseg button { flex:1; min-width:220px; text-align:left; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:12px 16px; font:inherit; cursor:pointer; color:var(--ink); }
+  .modeseg button b { display:block; font-size:15px; } .modeseg button span { font-size:12.5px; color:var(--mute); } .modeseg button.on { border-color:var(--accent); background:var(--accent-soft); }
+  .camprev { width:100%; aspect-ratio:4/3; border-radius:10px; border:1px solid var(--line); background:#f1f3fa; display:block; margin-top:8px; object-fit:cover; }
+  .stepsl { margin:8px 0 0; padding-left:20px; font-size:14px; } .stepsl li { margin:6px 0; } .stepsl b { color:var(--ink); }
+  #logdock { position:fixed; left:0; right:0; bottom:0; z-index:6; background:#0f121a; color:#d7dbe7; border-top:1px solid #272c3a; display:none; }
+  #logdock .top { padding:10px 0; display:flex; align-items:center; gap:14px; font-size:13px; }
+  #logdock .top .tt { margin-right:auto; font-weight:600; display:flex; align-items:center; gap:10px; } #logdock .mini { width:auto; margin:0; padding:6px 14px; font-size:13px; transform:none; }
+  #logdock .pb { width:160px; height:6px; background:#272c3a; border-radius:9px; overflow:hidden; } #logdock .pb div { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); width:0; transition:width .5s; }
+  #log { height:170px; overflow:auto; font:12px/1.55 ui-monospace,Consolas,monospace; white-space:pre-wrap; color:#aab2c5; display:none; padding-bottom:14px; }
+  #logdock.open #log { display:block; } body.pad { padding-bottom:64px; } body.pad.open { padding-bottom:250px; }
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><div class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l5-8 5 3 4-8"/><circle cx="5" cy="19" r="1.5" fill="#fff"/><circle cx="19" cy="6" r="1.5" fill="#fff"/></svg></div>SO-101</div>
+  <nav>
+    <button data-t="home" class="on">Przegląd</button><button data-t="data"><i>1</i>Dane</button>
+    <button data-t="train"><i>2</i>Trening</button><button data-t="test"><i>3</i>Test</button><button data-t="setup">⚙ Konfiguracja</button>
+  </nav>
+  <div class="chips">
+    <div class="chip" id="cMode"></div><div class="chip" id="cLeader"></div><div class="chip" id="cFollower" style="display:none"></div><div class="chip" id="cGpu"></div><div class="chip" id="cJob"></div>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <!-- PRZEGLĄD -->
+  <section class="tab on" id="t-home">
+    <h1>Uczenie robota SO-101</h1><p class="lead" id="homeLead">Trzy kroki: nagrywasz demonstracje leaderem, trenujesz na nich model, a potem sprawdzasz, jak model radzi sobie sam.</p>
+    <div class="next" id="next"></div>
+    <div class="grid g3" id="steps"></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h2>Ramię leader</h2><p class="sub" id="leaderDetail">Sprawdzam połączenie…</p><div class="joints" id="joints"></div>
+        <div class="hint">Poruszaj leaderem. Paski powinny się ruszać. Jeśli stoją, sprawdź kabel USB i zasilanie serw.</div>
+        <div id="followerBox" style="display:none"><h2 style="margin-top:18px">Ramię follower</h2><p class="sub" id="followerDetail"></p><div class="joints" id="fjoints"></div></div></div>
+      <div class="card"><h2>Jak to działa</h2><p class="sub">Krótka ściąga.</p>
+        <div style="display:grid;gap:12px;margin-top:12px;font-size:14px">
+          <div><b>Tryb.</b> <span class="muted"><b>1 ramię</b>: sam leader steruje ramieniem w symulatorze. <b>2 ramiona</b>: leader steruje prawdziwym followerem, nagrywają dwie kamery USB. Przełączasz w zakładce Dane lub Konfiguracja.</span></div>
+          <div><b>1 · Dane.</b> <span class="muted">Sterujesz ramieniem (symulowanym lub prawdziwym) leaderem. Zapisują się tylko udane próby. Im więcej i im równiej, tym lepiej (cel: 50+).</span></div>
+          <div><b>2 · Trening.</b> <span class="muted">Model ACT uczy się naśladować Twoje ruchy na podstawie obrazu z dwóch kamer. Trwa godziny.</span></div>
+          <div><b>3 · Test.</b> <span class="muted">Model sam steruje ramieniem na losowych scenach. Wynik to procent udanych prób.</span></div></div></div>
+    </div>
+  </section>
+
+  <!-- 1. DANE -->
+  <section class="tab" id="t-data">
+    <h1>1 · Dane</h1><p class="lead">Nagraj demonstracje wybranego scenariusza.</p>
+    <div class="modeseg" id="modeSeg"></div>
+    <div class="rec" id="recBanner"></div>
+    <div class="grid split">
+      <div class="grid">
+        <div class="card"><h2>Nagrywanie</h2><p class="sub">Steruj leaderem, a do datasetu trafią tylko udane próby.</p>
+          <label>Dataset / scenariusz</label><select id="recDs"></select><div class="small muted" id="recGoal" style="margin-top:6px"></div>
+          <label>Cel: łączna liczba epizodów</label><input id="recTarget" type="number" min="1" value="50">
+          <button class="btn" id="bRecord">Rozpocznij nagrywanie</button>
+          <div class="hint" id="recHint"></div></div>
+        <div class="card"><h2>Ćwiczenie</h2><p class="sub">Sterowanie bez nagrywania, żeby się wprawić.</p><div id="tpRow" style="display:none"><label>Scenariusz</label><select id="tpSc"></select></div><button class="btn ghost" id="bTeleop">Otwórz symulację</button></div>
+      </div>
+      <div class="grid" id="dsList"></div>
+    </div>
+  </section>
+
+  <!-- 2. TRENING -->
+  <section class="tab" id="t-train">
+    <h1>2 · Trening</h1>
+    <div class="card live" id="liveCard"></div>
+    <div class="trgrid">
+      <div class="card"><h2>Nowy trening</h2>
+        <label>Dataset</label><select id="trDs"></select>
+        <div class="row"><div><label>Kroki</label><input id="trSteps" type="number" value="20000" min="100"></div><div><label>Batch</label><input id="trBatch" type="number" value="16" min="1"></div></div>
+        <div id="gpuRow" style="display:none"><label>Limit GPU: <b id="trGpuVal">100%</b></label><input id="trGpu" type="range" min="10" max="100" step="5" value="100"></div>
+        <label>Nazwa (opcjonalnie)</label><input id="trName" placeholder="np. pierwszy_model">
+        <button class="btn" id="bTrain">Rozpocznij trening</button></div>
+      <div class="card"><div id="runs"></div></div>
+    </div>
+  </section>
+
+  </section>
+
+  <!-- 3. TEST -->
+  <section class="tab" id="t-test">
+    <h1>3 · Test</h1><p class="lead">Model dostaje obraz z obu kamer i stan stawów, a potem sam steruje ramieniem na losowych scenach. Liczę, w ilu próbach zadanie zostało wykonane.</p>
+    <div class="card live" id="evLive"></div>
+    <div class="grid split">
+      <div class="card"><h2>Nowy test</h2><p class="sub">Wybierz model i liczbę prób.</p>
+        <label>Model</label><select id="evCk"></select>
+        <div class="row"><div><label>Liczba prób</label><input id="evN" type="number" value="20" min="1"></div><div><label>Dataset (start)</label><select id="evDs"></select></div></div>
+        <label class="check"><input type="checkbox" id="evView"> Pokaż okno symulacji (wolniej)</label>
+        <button class="btn" id="bEval">Uruchom test</button><div class="hint" id="evHint"></div></div>
+      <div class="grid g2" id="resList"></div>
+    </div>
+  </section>
+  <!-- KONFIGURACJA -->
+  <section class="tab" id="t-setup">
+    <h1>Konfiguracja sprzętu</h1><p class="lead">Ustaw raz na swoim komputerze. Zapisuje się w pliku <code>config.json</code>. Porty i kamery są wykrywane automatycznie, wybierz właściwe z listy.</p>
+    <div class="grid g2">
+      <div class="card"><h2>Tryb pracy</h2><p class="sub">Ile ramion podłączasz.</p>
+        <div class="modeseg" id="modeSeg2" style="margin:12px 0 0"></div>
+        <h2 style="margin-top:20px">Porty USB</h2><p class="sub">Nie wiesz, który port jest który? Odłącz jedno ramię i kliknij „Odśwież”: zniknie jego port.</p>
+        <div class="row"><div><label>Leader: port</label><select id="cfLeaderPort"></select></div><div><label>Leader: nazwa (id kalibracji)</label><input id="cfLeaderId"></div></div>
+        <div id="cfFollowerRow"><div class="row"><div><label>Follower: port</label><select id="cfFollowerPort"></select></div><div><label>Follower: nazwa (id kalibracji)</label><input id="cfFollowerId"></div></div></div>
+        <div class="btnrow" style="margin-top:14px"><button class="btn small" id="bCfSave">Zapisz</button><button class="btn ghost small" id="bCfRefresh">Odśwież listę portów</button></div></div>
+      <div class="card"><h2>Kalibracja i silniki</h2><p class="sub">Otwiera osobne okno konsoli. Postępuj według instrukcji w nim (Enter, ruch każdym stawem w pełnym zakresie).</p>
+        <ol class="stepsl">
+          <li><b>Nowe ramię?</b> Najpierw nadaj numery silnikom (raz, po złożeniu): <div class="btnrow"><button class="btn ghost small" onclick="setupArm('setup_motors','leader')">Silniki: leader</button><button class="btn ghost small fonly" onclick="setupArm('setup_motors','follower')">Silniki: follower</button></div></li>
+          <li><b>Kalibracja</b> (raz na ramię, po każdej przebudowie): <div class="btnrow"><button class="btn ghost small" onclick="setupArm('calibrate','leader')">Kalibruj leadera</button><button class="btn ghost small fonly" onclick="setupArm('calibrate','follower')">Kalibruj followera</button></div></li>
+          <li><b>Sprawdź</b>: na Przeglądzie paski stawów ruszają się razem z ramieniem.</li></ol></div>
+      <div class="card fonlycard"><h2>Kamery (tryb 2 ramion)</h2><p class="sub">Numer kamery w systemie. Kliknij „Podgląd”, żeby zobaczyć, która jest która. Przednia patrzy na stół z przodu, nadgarstkowa jest na chwytaku.</p>
+        <div class="row"><div><label>Kamera przednia (front)</label><input id="cfCamFront" type="number" min="0" max="20"><button class="btn ghost small" onclick="camPrev('front')">Podgląd</button><img class="camprev" id="cpfront" alt=""></div>
+          <div><label>Kamera nadgarstkowa (wrist)</label><input id="cfCamWrist" type="number" min="0" max="20"><button class="btn ghost small" onclick="camPrev('wrist')">Podgląd</button><img class="camprev" id="cpwrist" alt=""></div></div>
+        <button class="btn small" onclick="$('#bCfSave').click()">Zapisz</button></div>
+      <div class="card fonlycard"><h2>Bezpieczeństwo followera</h2><p class="sub">Follower przy każdym kroku rusza się najwyżej o 10° (ochrona przed skokami modelu). Po zakończeniu zadania silniki są wyłączane: <b>przytrzymaj ramię</b>, bo opadnie. Trzymaj rękę przy zasilaczu przy pierwszych testach modelu.</p></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+<div id="logdock"><div class="wrap">
+  <div class="top"><span class="tt" id="logTitle"></span><span id="logProg" class="small"></span><div class="pb" id="logPb" style="display:none"><div></div></div>
+    <button class="btn ghost mini" id="bLog">Pokaż log</button><button class="btn stop mini" id="bStop">Zatrzymaj</button></div>
+  <div id="log"></div></div></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const get = p => fetch(p).then(r => r.json());
+const post = (p, b) => fetch(p, {method:'POST', headers:{'Content-Type':'application/json', 'X-Panel':'1'}, body:JSON.stringify(b || {})}).then(r => r.json()).then(j => j.error === 'not found' ? {error: 'Ten serwer panelu jest stary. Zamknij go i uruchom panel\\start_panel.bat ponownie (po zakończeniu treningu).'} : j);
+const KIND = {record:'Nagrywanie', train:'Trening', eval:'Test', teleop:'Ćwiczenie'};
+const JOINTS = ['Podstawa','Bark','Łokieć','Nadgarstek (zgięcie)','Nadgarstek (obrót)','Chwytak'];
+const S = {datasets:[], runs:[], results:[], scenarios:{}, cfg:null, ports:[]}; let MODE = 'sim'; let V = 1, sure = false, gpuTimer = null, job = {state:'idle'}, tab = 'home', lastState = 'idle', autoOpened = false;
+
+const fmt = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
+function toast(msg, cls) { const t = document.createElement('div'); t.className = 'toast ' + (cls || ''); t.textContent = msg; $('#toast').append(t); setTimeout(() => t.remove(), 6000); }
+function go(t) { tab = t; $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('.tab').forEach(x => x.classList.toggle('on', x.id === 't-' + t)); window.scrollTo(0, 0); }
+$$('nav button').forEach(b => b.onclick = () => go(b.dataset.t));
+const busy = () => job.state === 'running';
+
+async function start(kind, params) { const r = await post('/api/job/start', {kind, params}); if (r.error) toast(r.error, 'bad'); else { autoOpened = false; poll(); } }
+const scLabel = k => (S.scenarios[k] || {}).label || k || '';
+function recParams() {  // an existing dataset keeps its scenario and mode; "＋ Nowy" entries create so101_<scenario> (sim) or real_<scenario> (2 arms)
+  const v = $('#recDs').value || 'new:pickplace';
+  if (v.startsWith('new:')) return {dataset: (MODE === 'real' ? 'real_' : 'so101_') + v.slice(4), scenario: v.slice(4), robot: MODE};
+  const d = S.datasets.find(x => x.name === v); return {dataset: v, scenario: d && d.scenario, robot: d && d.robot};
+}
+// ---- 1 arm (sim) / 2 arms (leader + physical follower)
+const MODES = {sim: ['1 ramię · symulator', 'Leader steruje ramieniem w symulacji. Wystarczy samo ramię leader.'], real: ['2 ramiona · leader + follower', 'Leader steruje prawdziwym followerem, nagrywają 2 kamery USB.']};
+function renderMode() {
+  ['#modeSeg', '#modeSeg2'].forEach(id => setHtml($(id), Object.entries(MODES).map(([k, [t, d]]) => `<button class="${MODE === k ? 'on' : ''}" onclick="setRobotMode('${k}')"><b>${t}</b><span>${d}</span></button>`).join('')));
+  const real = MODE === 'real';
+  $$('.fonly').forEach(b => b.style.display = real ? '' : 'none'); $$('.fonlycard').forEach(b => b.style.display = real ? '' : 'none'); $('#cfFollowerRow').style.display = real ? '' : 'none';
+  $('#recHint').innerHTML = real ? 'Otworzy się okno z kamerami. Ustaw scenę na stole · <kbd>SPACJA</kbd> start · <kbd>S</kbd> udane, zapisz · <kbd>D</kbd> odrzuć. Zamknięcie okna zapisuje dane.'
+    : 'Otworzy się okno symulacji. <kbd>SPACJA</kbd> start · <kbd>D</kbd> odrzuć · <kbd>R</kbd> nowa scena. Zamknięcie okna zapisuje dane.';
+  $('#bTeleop').textContent = real ? 'Steruj followerem (bez nagrywania)' : 'Otwórz symulację';
+  $('#homeLead').textContent = real ? 'Tryb 2 ramion: leader steruje prawdziwym followerem. Nagrywasz demonstracje, trenujesz model i testujesz go na prawdziwym ramieniu.'
+    : 'Tryb 1 ramienia: leader steruje ramieniem w symulatorze. Nagrywasz demonstracje, trenujesz model i sprawdzasz, jak radzi sobie sam.';
+  $('#cMode').innerHTML = `<i class="dot ok"></i><b>${real ? '2 ramiona' : '1 ramię'}</b>`;
+}
+async function setRobotMode(m) { const r = await post('/api/config', {mode: m}); if (r.error) return toast(r.error, 'bad'); MODE = m; renderMode(); sig.d = null; renderDatasets(); poll(); }
+async function loadCfg() {
+  const c = await get('/api/config'); if (c.error) return; S.cfg = c.config; S.ports = c.ports; MODE = c.config.mode;
+  const po = cur => { const l = S.ports.map(p => [p.device, `${p.device} · ${p.desc}`]); if (!l.some(p => p[0] === cur)) l.unshift([cur, `${cur} (nie podłączony)`]); return l; };
+  opts($('#cfLeaderPort'), po(c.config.leader_port)); $('#cfLeaderPort').value = c.config.leader_port;
+  opts($('#cfFollowerPort'), po(c.config.follower_port)); $('#cfFollowerPort').value = c.config.follower_port;
+  $('#cfLeaderId').value = c.config.leader_id; $('#cfFollowerId').value = c.config.follower_id; $('#cfCamFront').value = c.config.cam_front; $('#cfCamWrist').value = c.config.cam_wrist;
+  renderMode();
+}
+$('#bCfSave').onclick = async () => {
+  const b = {leader_port: $('#cfLeaderPort').value, leader_id: $('#cfLeaderId').value.trim(), follower_port: $('#cfFollowerPort').value, follower_id: $('#cfFollowerId').value.trim(), cam_front: $('#cfCamFront').value, cam_wrist: $('#cfCamWrist').value};
+  if (b.leader_port === b.follower_port && MODE === 'real') return toast('Leader i follower muszą być na różnych portach.', 'bad');
+  const r = await post('/api/config', b); toast(r.error || 'Zapisano konfigurację', r.error ? 'bad' : 'ok'); loadCfg(); poll();
+};
+$('#bCfRefresh').onclick = () => loadCfg().then(() => toast('Odświeżono listę portów', 'ok'));
+async function setupArm(what, arm) { const r = await post('/api/setup', {what, arm}); toast(r.error || 'Otwieram okno konsoli: postępuj według instrukcji w nim.', r.error ? 'bad' : 'ok'); }
+async function camPrev(which) {
+  const i = $(which === 'front' ? '#cfCamFront' : '#cfCamWrist').value, r = await fetch('/api/camera?i=' + encodeURIComponent(i));
+  if (!r.ok) return toast((await r.json()).error, 'bad'); $('#cp' + which).src = URL.createObjectURL(await r.blob());
+}
+$('#bRecord').onclick = () => start('record', {...recParams(), target:$('#recTarget').value});
+$('#recDs').onchange = () => { const sc = recParams().scenario, g = (S.scenarios[sc] || {}).goal; $('#recGoal').textContent = g || ''; };
+$('#bTeleop').onclick = () => start('teleop', {scenario: $('#tpSc').value || undefined, robot: MODE});
+$('#bTrain').onclick = () => start('train', {dataset:$('#trDs').value, steps:$('#trSteps').value, batch:$('#trBatch').value, name:$('#trName').value.trim(), gpu_pct:V >= 2 ? $('#trGpu').value : undefined});
+$('#evCk').onchange = () => { const r = S.runs.find(x => x.name === ($('#evCk').value || '|').split('|')[0]); if (r && r.meta.dataset && [...$('#evDs').options].some(o => o.value === r.meta.dataset)) $('#evDs').value = r.meta.dataset; $('#evDs').onchange(); };  // the scene comes from the dataset, so follow the model
+$('#evDs').onchange = () => { const d = S.datasets.find(x => x.name === $('#evDs').value), real = d && d.robot === 'real';  // a 2-arm dataset is tested on the real follower
+  $('#evView').parentElement.style.display = real ? 'none' : '';
+  $('#evHint').innerHTML = real ? '<b>Test na prawdziwym followerze.</b> Przed każdą próbą ustaw scenę i naciśnij <kbd>SPACJA</kbd> w oknie kamer; potem <kbd>S</kbd> = udana, <kbd>F</kbd> = nieudana. Zacznij od małej liczby prób.' : 'Bez okna 20 prób trwa kilka minut.'; };
+$('#bEval').onclick = () => { const [run, step] = ($('#evCk').value || '|').split('|'); start('eval', {run, step, episodes:$('#evN').value, dataset:$('#evDs').value, view:$('#evView').checked}); };
+$('#bStop').onclick = async () => { await post('/api/job/stop'); poll(); };
+$('#bLog').onclick = () => { const d = $('#logdock'); d.classList.toggle('open'); document.body.classList.toggle('open', d.classList.contains('open')); $('#bLog').textContent = d.classList.contains('open') ? 'Ukryj log' : 'Pokaż log'; };
+
+function setLog(open) { const d = $('#logdock'); d.classList.toggle('open', open); document.body.classList.toggle('open', open); $('#bLog').textContent = open ? 'Ukryj log' : 'Pokaż log'; }
+const eta = (p, el) => p && p.done > 20 && el ? fmt(el * (p.total - p.done) / p.done) : null;
+
+function renderStatus(s) {
+  const armChip = (el, title, A) => { el.innerHTML = `<i class="dot ${{ok:'ok', busy:'busy', missing:'bad', error:'bad'}[A.state]}"></i>${title} <b>${{ok:'aktywny', busy:'w użyciu', missing:'brak połączenia', error:'błąd'}[A.state]}</b>`; };
+  const joints = (el, A) => { const pos = A.pos || []; el.innerHTML = JOINTS.map((n, i) => { const v = pos[i], pct = v == null ? 0 : Math.round(v / 4095 * 100);
+    return `<div class="joint"><span>${n}</span><div class="track"><div class="fill" style="width:${pct}%;${v == null ? 'background:#d0d4de' : ''}"></div></div><b>${v == null ? '–' : pct + '%'}</b></div>`; }).join(''); };
+  S.status = s; if (s.mode && s.mode !== MODE) { MODE = s.mode; renderMode(); sig.d = null; renderDatasets(); }
+  armChip($('#cLeader'), 'Leader', s.leader); $('#leaderDetail').textContent = s.leader.detail; joints($('#joints'), s.leader);
+  const F = s.follower; $('#cFollower').style.display = F ? '' : 'none'; $('#followerBox').style.display = F ? '' : 'none';
+  if (F) { armChip($('#cFollower'), 'Follower', F); $('#followerDetail').textContent = F.detail; joints($('#fjoints'), F); }
+  const g = s.gpu;
+  $('#cGpu').innerHTML = g ? `<i class="dot ok"></i>${g.name.replace('NVIDIA GeForce ', '')} <b>${(g.mem_used / 1024).toFixed(1)}/${(g.mem_total / 1024).toFixed(0)} GB</b> · ${g.util}%` : '<i class="dot"></i>GPU niedostępne';
+  job = s.job; V = s.v || 1; const p = job.progress; renderLive(s); renderEvalLive(s);
+  $('#cJob').innerHTML = busy() ? `<i class="dot run"></i><b>${KIND[job.kind]}</b> trwa · ${fmt(job.elapsed)}` : job.state === 'failed' ? `<i class="dot bad"></i><b>${KIND[job.kind]}</b> zakończył się błędem` : job.state === 'done' ? `<i class="dot ok"></i><b>${KIND[job.kind]}</b> zakończony` : '<i class="dot"></i>Bezczynny';
+  const dock = $('#logdock'); dock.style.display = job.state === 'idle' ? 'none' : 'block'; document.body.classList.toggle('pad', job.state !== 'idle');
+  if (job.state !== 'idle') {
+    $('#logTitle').innerHTML = `<i class="dot ${busy() ? 'run' : job.state === 'done' ? 'ok' : 'bad'}"></i>${KIND[job.kind]}${busy() ? ' trwa' : job.state === 'done' ? ' zakończony' : ' zakończył się błędem (kod ' + job.returncode + ')'}`;
+    $('#logProg').textContent = p ? `${p.done} / ${p.total} · ${Math.round(p.done / p.total * 100)}%${eta(p, job.elapsed) ? ' · jeszcze ok. ' + eta(p, job.elapsed) : ''}` : '';
+    $('#logPb').style.display = p ? '' : 'none'; if (p) $('#logPb div').style.width = p.done / p.total * 100 + '%';
+    const lg = $('#log'), atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 30; lg.textContent = job.log.join('\n'); if (atEnd) lg.scrollTop = lg.scrollHeight;
+    if (job.state === 'failed' && !autoOpened) { autoOpened = true; setLog(true); }
+  }
+  $('#bStop').style.display = busy() ? '' : 'none';
+  const rec = busy() && job.kind === 'record'; $('#recBanner').style.display = rec ? 'block' : 'none';
+  if (rec) setHtml($('#recBanner'), job.params.robot === 'real' ? '<b>Nagrywanie trwa (2 ramiona). Pracuj w oknie kamer.</b><kbd>SPACJA</kbd> start &nbsp; <kbd>S</kbd> udane, zapisz &nbsp; <kbd>D</kbd> odrzuć &nbsp; Zamknij okno, aby zakończyć i zapisać.'
+    : '<b>Nagrywanie trwa. Pracuj w oknie symulacji.</b><kbd>SPACJA</kbd> start nagrania &nbsp; <kbd>D</kbd> odrzuć próbę &nbsp; <kbd>R</kbd> nowa scena &nbsp; Zamknij okno, aby zakończyć i zapisać.');
+  ['bRecord', 'bTeleop', 'bTrain', 'bEval'].forEach(id => $('#' + id).disabled = busy());
+  if (!S.runs.some(r => r.checkpoints.length)) $('#bEval').disabled = true;
+  if (lastState === 'running' && job.state !== 'running') { toast(`${KIND[job.kind]}: ${job.state === 'done' ? 'zakończony' : 'błąd, sprawdź log'}`, job.state === 'done' ? 'ok' : 'bad'); refresh(); }
+  lastState = job.state; renderHome();
+}
+
+const setHtml = (el, html) => { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } };  // rebuild only when changed: no flicker, clicks and open menus survive
+function opts(el, items) { const cur = el.value, html = items.map(i => `<option value="${i[0]}">${i[1]}</option>`).join(''); if (el.__h === html) return; el.__h = html; el.innerHTML = html; if ([...el.options].some(o => o.value === cur)) el.value = cur; }
+
+function twoStep(btn, label, action) {  // destructive-ish actions need a second click within 5 s
+  if (btn.dataset.armed) { delete btn.dataset.armed; action(); return; }
+  btn.dataset.armed = 1; btn.textContent = 'Na pewno? Kliknij jeszcze raz'; btn.classList.add('sure');
+  setTimeout(() => { delete btn.dataset.armed; btn.textContent = label; btn.classList.remove('sure'); }, 5000);
+}
+const saveNow = async () => { const r = await post('/api/train/control', {save: true}); toast(r.error || 'Zapisuję punkt kontrolny w bieżącym kroku…', r.error ? 'bad' : 'ok'); };
+const finishNow = async () => { const r = await post('/api/train/control', {finish:true}); toast(r.error || 'Kończę: zapisuję model w bieżącym kroku…', r.error ? 'bad' : 'ok'); };
+const stopNow = async () => { await post('/api/job/stop'); toast('Trening zatrzymany. Ostatni punkt kontrolny został zachowany.', 'ok'); poll(); };
+function setGpu(v) { clearTimeout(gpuTimer); gpuTimer = setTimeout(async () => { const r = await post('/api/train/control', {gpu_pct:+v}); toast(r.error || `Limit GPU: ${v}%`, r.error ? 'bad' : 'ok'); }, 300); }
+
+function renderLive(s) {
+  const c = $('#liveCard'), j = s.job, on = j.state === 'running' && j.kind === 'train';
+  $('#gpuRow').style.display = V >= 2 ? '' : 'none';
+  c.style.display = on ? 'block' : 'none';
+  if (!on) { c.dataset.run = ''; return; }
+  const run = j.params.run, p = j.progress, g = s.gpu, ctl = j.control, r = S.runs.find(x => x.name === run), last = r && r.checkpoints.length ? parseInt(r.checkpoints[r.checkpoints.length - 1]) : 0;
+  if (c.dataset.run !== run + (ctl ? '+c' : '')) {   // build the controls once per run, so a slider being dragged is not reset
+    c.dataset.run = run + (ctl ? '+c' : '');
+    c.innerHTML = `<div class="hd"><span class="pill run">trening w toku</span><b>${run}</b><span class="lp" id="lvPct"></span></div><div class="prog"><div id="lvBar"></div></div><div class="nums" id="lvNums"></div>
+      <div class="ctl">${ctl ? `<div class="box"><b>Limit GPU: <span id="lvGpuVal">${ctl.gpu_pct}%</span></b>
+          <input id="lvGpu" type="range" min="10" max="100" step="5" value="${ctl.gpu_pct}" oninput="$('#lvGpuVal').textContent=this.value+'%'" onchange="setGpu(this.value)">
+          <div class="rl"><span>10%</span><span>100%</span></div></div>
+        <div class="box"><b>Punkt kontrolny</b><div class="btnrow"><button class="btn ghost small" id="lvSave" onclick="saveNow()">Zapisz teraz</button><button class="btn warnbtn small" id="lvFinish" onclick="twoStep(this,'Zapisz i zakończ',finishNow)">Zapisz i zakończ</button></div></div>`
+        : `<div class="box" style="grid-column:1/-1"><b>Start bez regulacji GPU${last ? ' · ostatni punkt: krok ' + last : ''}</b><span class="small muted">Zapis punktu na żądanie i limit GPU działają tylko w treningach uruchomionych z aktualnego panelu.</span>
+          <button class="btn warnbtn small" id="lvStop" ${last ? '' : 'disabled'} onclick="twoStep(this,'Zatrzymaj i użyj ostatniego punktu',stopNow)">Zatrzymaj i użyj ostatniego punktu</button></div>`}</div>`;
+  }
+  $('#lvPct').textContent = p ? Math.round(p.done / p.total * 100) + '%' : '';
+  $('#lvBar').style.width = p ? p.done / p.total * 100 + '%' : '0';
+  const sp = p && j.elapsed > 20 ? (p.done / j.elapsed).toFixed(2) : null, e = eta(p, j.elapsed);
+  setHtml($('#lvNums'), `<div><b>${p ? p.done + ' / ' + p.total : '…'}</b><span class="muted small">krok (${p ? Math.round(p.done / p.total * 100) : 0}%)</span></div><div><b>${e || '…'}</b><span class="muted small">do końca (szac.)</span></div>
+    <div><b>${sp || '…'}</b><span class="muted small">kroków / s</span></div><div><b>${g ? g.util + '%' : '–'}</b><span class="muted small">GPU teraz</span></div><div><b>${g ? (g.mem_used / 1024).toFixed(1) + ' GB' : '–'}</b><span class="muted small">pamięć GPU</span></div>`);
+  if (ctl) { const sl = $('#lvGpu'); if (sl && document.activeElement !== sl && +sl.value !== ctl.gpu_pct) { sl.value = ctl.gpu_pct; $('#lvGpuVal').textContent = ctl.gpu_pct + '%'; }
+    if (ctl.finish) { const b = $('#lvFinish'); b.disabled = true; b.textContent = 'Kończę… zapisuję model'; } }
+}
+
+$('#trGpu').oninput = () => $('#trGpuVal').textContent = $('#trGpu').value + '%';
+
+function renderEvalLive(s) {
+  const c = $('#evLive'), j = s.job, on = j.state === 'running' && j.kind === 'eval';
+  c.style.display = on ? 'block' : 'none';
+  if (!on) { c.dataset.k = ''; return; }
+  const p = j.progress || {done: 0, total: j.params.episodes || 0, wins: 0}, ctl = j.control, key = [j.params.run, j.params.step, j.params.episodes].join('|');
+  if (c.dataset.k !== key) {
+    c.dataset.k = key;
+    c.innerHTML = `<div class="hd"><span class="pill run">test w toku</span><b>${j.params.run} · krok ${parseInt(j.params.step)}</b><span class="lp" id="evPct"></span></div><div class="prog"><div id="evBar"></div></div><div class="nums" id="evNums"></div>
+      ${V >= 3 ? `<div class="ctl" style="grid-template-columns:1fr"><div class="box"><b>Zakończ test wcześniej</b><button class="btn warnbtn small" id="evFinish" onclick="twoStep(this,'Zakończ test wcześniej',finishEval)">Zakończ test wcześniej</button></div></div>` : ''}`;
+  }
+  const rate = p.done ? Math.round(p.wins / p.done * 100) : null, left = p.done ? (j.elapsed / p.done) * (p.total - p.done) : null;
+  $('#evPct').textContent = rate != null ? rate + '%' : '';
+  $('#evBar').style.width = p.total ? p.done / p.total * 100 + '%' : '0';
+  setHtml($('#evNums'), `<div><b>${p.done} / ${p.total}</b><span class="muted small">prób</span></div><div><b>${p.wins}</b><span class="muted small">udanych</span></div><div><b>${fdur(left)}</b><span class="muted small">do końca (szac.)</span></div>`);
+  const b = $('#evFinish'); if (b && ctl && ctl.finish) { b.disabled = true; b.textContent = 'Kończę… zapisuję wynik'; }
+}
+const finishEval = async () => { const r = await post('/api/train/control', {finish: true}); toast(r.error || 'Kończę test. Wynik z dotychczasowych prób zostanie zapisany.', r.error ? 'bad' : 'ok'); };
+
+function renderHome() {
+  const d = S.datasets.slice().sort((a, b) => b.episodes - a.episodes)[0], eps = d ? d.episodes : 0, act = S.runs.find(r => r.active), run = act || S.runs.filter(r => r.checkpoints.length).sort((a, b) => (b.mtime || 0) - (a.mtime || 0))[0], res = S.results[0], p = job.kind === 'train' ? job.progress : null;
+  const dPill = !eps ? ['brak', ''] : eps >= 50 ? ['gotowe', 'ok'] : eps >= 30 ? ['wystarczy na próbę', 'warn'] : ['za mało', 'bad'];
+  let n;  // the single most useful next step
+  const hw = S.status && (S.status.leader.state === 'missing' ? 'leader' : S.status.follower && S.status.follower.state === 'missing' ? 'follower' : null);
+  if (!busy() && hw && eps < 30) n = ['Najpierw sprzęt', `Nie widzę ramienia ${hw}. Podłącz je i wybierz port w Konfiguracji.`, 'Konfiguracja', 'setup'];
+  else if (busy() && job.kind === 'train' && p) n = ['Trwa trening', `${Math.round(p.done / p.total * 100)}% gotowe${eta(p, job.elapsed) ? ', jeszcze ok. ' + eta(p, job.elapsed) : ''}`, 'Zobacz przebieg', 'train'];
+  else if (busy()) n = [`${KIND[job.kind]} trwa`, 'Pracuj w oknie symulacji albo poczekaj na koniec.', 'Zobacz log', null];
+  else if (eps < 30) n = ['Następny krok', eps ? `Masz ${eps} epizodów. Nagraj jeszcze ${50 - eps} (cel: 50).` : 'Nagraj pierwsze demonstracje (cel: 50).', 'Nagrywaj', 'data'];
+  else if (!run) n = ['Następny krok', `Masz ${eps} epizodów. Uruchom pierwszy trening.`, 'Trenuj', 'train'];
+  else if (!res || (run.mtime || 0) > Date.parse(res.date) / 1000) n = ['Następny krok', 'Masz nowy model. Sprawdź, jak sobie radzi sam.', 'Testuj model', 'test'];
+  else n = ['Ostatni wynik: ' + Math.round(res.rate * 100) + '%', res.rate < .6 ? 'Jeśli wynik jest niski, dozbieraj demonstracje albo trenuj dłużej.' : 'Dobry wynik. Możesz sprawdzić na większej liczbie prób.', res.rate < .6 ? 'Dozbieraj dane' : 'Testuj dalej', res.rate < .6 ? 'data' : 'test'];
+  setHtml($('#next'), `<div class="t"><small>${n[0]}</small><b>${n[1]}</b></div>${n[3] ? `<button onclick="go('${n[3]}')">${n[2]} →</button>` : `<button onclick="$('#bLog').click()">${n[2]}</button>`}`);
+  const tPill = act ? ['trwa', 'run'] : run ? ['gotowy', 'ok'] : ['brak', ''], rPill = res ? (res.rate >= .6 ? ['dobry', 'ok'] : res.rate >= .2 ? ['słaby', 'warn'] : ['bardzo słaby', 'bad']) : ['brak', ''];
+  const step = (no, title, pill, metric, sub, to, cta) => `<div class="card step" data-go="${to}" data-title="${title}"><div class="top"><span class="no">${no}</span><h2>${title}</h2><span class="pill ${pill[1]}">${pill[0]}</span></div><div class="metric">${metric}</div><div class="sub">${sub}</div><button class="link" onclick="go('${to}')">${cta} →</button></div>`;
+  setHtml($('#steps'), step(1, 'Dane', dPill, `${eps} <small>epizodów</small>`, d ? `${(d.frames / d.fps / 60).toFixed(1)} min nagrań, ${d.attempts.ok + d.attempts.discarded + d.attempts.timeout ? Math.round(d.attempts.ok / (d.attempts.ok + d.attempts.discarded + d.attempts.timeout) * 100) + '% prób udanych' : ''}` : 'Nie ma jeszcze danych.', 'data', 'Nagrywaj')
+    + step(2, 'Trening', tPill, act && p ? `${Math.round(p.done / p.total * 100)}% <small>${p.done}/${p.total}</small>` : run ? `${run.checkpoints.length} <small>punktów kontrolnych</small>` : '–', run ? run.name : 'Nie ma jeszcze modelu.', 'train', 'Trenuj')
+    + step(3, 'Test', rPill, res ? `${Math.round(res.rate * 100)}% <small>${res.successes}/${res.episodes} udanych</small>` : '–', res ? res.date.replace('T', ' ') : 'Nie testowano jeszcze modelu.', 'test', 'Testuj'));
+}
+
+function renderDatasets() {
+  const ds = S.datasets, lbl = d => `${d.name} · ${d.robot === 'real' ? '2 ramiona · ' : ''}${scLabel(d.scenario)}`, names = ds.map(d => [d.name, lbl(d)]);
+  const mine = ds.filter(d => (d.robot || 'sim') === MODE), have = new Set(mine.map(d => d.scenario));  // recording continues only datasets of the current mode
+  const fresh = Object.keys(S.scenarios).filter(k => !have.has(k)).map(k => ['new:' + k, '＋ Nowy: ' + scLabel(k)]);
+  opts($('#recDs'), mine.map(d => [d.name, lbl(d)]).concat(fresh)); opts($('#trDs'), names); opts($('#evDs'), names); $('#evDs').onchange();
+  opts($('#tpSc'), Object.keys(S.scenarios).map(k => [k, scLabel(k)])); $('#tpRow').style.display = Object.keys(S.scenarios).length > 1 ? '' : 'none'; $('#recDs').onchange();
+  $('#dsList').innerHTML = !ds.length ? '<div class="card empty">Brak datasetów. Nagraj pierwsze demonstracje po lewej.</div>' : ds.map(d => { const mx = Math.max(1, ...d.lengths), a = d.attempts, tot = a.ok + a.discarded + a.timeout;
+    return `<div class="card" data-ds="${d.name}"><h2>${d.name}</h2>${d.scenario ? `<span class="pill" style="margin:-6px 6px 10px 0;display:inline-block">${scLabel(d.scenario)}</span>` : ''}<span class="pill ${d.robot === 'real' ? 'run' : ''}" style="margin:-6px 0 10px;display:inline-block">${d.robot === 'real' ? '2 ramiona · prawdziwy robot' : '1 ramię · symulator'}</span><div class="stats">
+      <div><b>${d.episodes}</b><span class="muted small">epizodów</span></div><div><b>${(d.frames / d.fps / 60).toFixed(1)} min</b><span class="muted small">łącznie</span></div>
+      <div><b>${d.episodes ? (d.frames / d.episodes / d.fps).toFixed(1) + ' s' : '–'}</b><span class="muted small">średni epizod</span></div><div><b>${tot ? Math.round(a.ok / tot * 100) + '%' : '–'}</b><span class="muted small">prób udanych</span></div></div>
+      <div class="small muted">Długość każdego epizodu</div><div class="bars">${d.lengths.map((l, i) => `<i data-ep="${i}" style="height:${l / mx * 100}%" title="Epizod ${i}: ${(l / d.fps).toFixed(1)} s"></i>`).join('')}</div>
+      <div class="row" style="margin-top:16px"><select data-ep>${d.lengths.map((l, i) => `<option value="${i}">Epizod ${i}</option>`).join('')}</select>
+      <button class="btn ghost" style="margin:0" onclick="showPreview('${d.name}', this)">Podgląd klatek</button></div><div data-pv="${d.name}"></div></div>`; }).join('');
+}
+async function showPreview(ds, btn) {
+  const ep = btn.parentElement.querySelector('select').value, slot = $(`[data-pv="${ds}"]`);
+  slot.innerHTML = '<p class="muted small">Generuję podgląd…</p>';
+  const r = await fetch(`/api/preview?dataset=${ds}&episode=${ep}`);
+  if (!r.ok) { slot.innerHTML = ''; toast((await r.json()).error, 'bad'); return; }
+  slot.innerHTML = `<img class="preview" src="${URL.createObjectURL(await r.blob())}"><p class="muted small">Góra: kamera przednia · dół: kamera nadgarstkowa · 5 klatek z epizodu ${ep}.</p>`;
+}
+
+// ---- training charts and run details. log row: [step, loss, l1, kld, grad norm, lr, step_s, samples/s, gpu GB, epoch]
+const METRICS = {l1: [2, 'L1', 'dokładność ruchu'], loss: [1, 'Całkowita', ''], kld: [3, 'KLD', ''], grdn: [4, 'Gradient', ''], step_s: [6, 'Czas kroku', 's']};
+let chartMode = 'l1', selRun = null;
+const CH = {L: 50, R: 62, T: 16, B: 28, H: 270};
+const ema = (v, a = .15) => { let m = v[0]; return v.map(x => (m = a * x + (1 - a) * m)); };
+const fv = v => v == null || isNaN(v) ? '–' : v === 0 ? '0' : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 1 ? v.toFixed(2) : Math.abs(v) >= .01 ? v.toFixed(3) : v.toExponential(1);
+const fk = v => v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0).replace('.0', '') + 'k' : Math.round(v);
+const fdur = sec => sec == null || !isFinite(sec) ? '–' : sec < 90 ? Math.round(sec) + ' s' : sec < 5400 ? Math.round(sec / 60) + ' min' : Math.floor(sec / 3600) + ' h ' + Math.round(sec % 3600 / 60) + ' min';
+const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+function fixSteps(r) {  // an older server read "1K" as step 1: rebuild the axis from the first interval
+  const l = r.loss; if (l.length > 1 && l.some((p, i) => i && p[0] <= l[i - 1][0])) l.forEach((p, i) => p[0] = (i + 1) * l[0][0]);
+}
+const col = (pts, k) => pts.map(p => p[METRICS[k][0]]);
+const primary = pts => pts.length && pts[0][2] != null ? 'l1' : 'loss';  // an older server sends only the total loss
+function verdict(pts) {
+  if (pts.length < 8) return ['', ''];
+  const v = ema(col(pts, primary(pts))), n = v.length, k = Math.max(3, Math.floor(n * .2)), last = mean(v.slice(n - k)), prev = mean(v.slice(n - 2 * k, n - k)), imp = (prev - last) / prev;
+  if (imp > .04) return ['ok', `Uczy się: ${METRICS[primary(pts)][1]} spadło o ${(imp * 100).toFixed(0)}% w ostatnim odcinku.`];
+  if (imp > -.03) return ['warn', 'Strata się spłaszczyła. Dalszy trening da coraz mniej.'];
+  return ['bad', 'Strata rośnie albo mocno skacze.'];
+}
+function niceTicks(lo, hi, n) {
+  const span = hi - lo || 1, raw = span / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p, st = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p, out = [];
+  for (let t = Math.ceil(lo / st) * st; t <= hi + st * 1e-6; t += st) out.push(+t.toPrecision(10));
+  return out;
+}
+function chart(r, w) {
+  const pts = r.loss, k = chartMode, idx = METRICS[k][0];
+  if (pts.length < 2 || pts[0][idx] == null) return '<p class="muted small" style="margin:14px 0">Wykres pojawi się po pierwszych krokach.</p>';
+  const W = w, H = CH.H, raw = col(pts, k), sm = ema(raw, .2), xs = pts.map(p => p[0]), x0 = xs[0], x1 = xs[xs.length - 1];
+  let lo = Math.min(...raw), hi = Math.max(...raw);
+  const yMax = Math.max(...sm) * 1.04, yMin = Math.min(...sm) * .96, clip = hi > yMax * 1.8;  // an early spike would flatten the rest, so the axis follows the smoothed curve
+  if (clip) { hi = yMax; lo = Math.min(lo, yMin); } else { const pad = (hi - lo) * .06 || hi * .05; lo -= pad; hi += pad; }
+  const px = v => CH.L + (v - x0) / (x1 - x0 || 1) * (W - CH.L - CH.R), py = v => H - CH.B - (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo || 1) * (H - CH.B - CH.T);
+  const line = a => a.map((v, i) => (i ? 'L' : 'M') + px(xs[i]).toFixed(1) + ' ' + py(v).toFixed(1)).join(' ');
+  const gid = 'g' + r.name.replace(/\W/g, '');
+  const iBest = sm.indexOf(Math.min(...sm)), lastY = py(sm[sm.length - 1]), lastX = px(x1);
+  const yt = niceTicks(lo, hi, 4), xt = niceTicks(x0, x1, Math.max(3, Math.floor(W / 120)));
+  return `<div class="chartbox" data-run="${r.name}" data-w="${W}"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f46e5" stop-opacity=".22"/><stop offset="1" stop-color="#4f46e5" stop-opacity="0"/></linearGradient></defs>
+    ${yt.map(t => `<line x1="${CH.L}" x2="${W - CH.R}" y1="${py(t).toFixed(1)}" y2="${py(t).toFixed(1)}" stroke="#e9ebf5"/><text x="${CH.L - 8}" y="${(py(t) + 4).toFixed(1)}" text-anchor="end" font-size="11.5" fill="#8a91a3">${fv(t)}</text>`).join('')}
+    ${xt.map(t => `<text x="${px(t).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11.5" fill="#8a91a3">${fk(t)}</text>`).join('')}
+    <path d="${line(sm)} L${lastX.toFixed(1)} ${H - CH.B} L${px(x0).toFixed(1)} ${H - CH.B} Z" fill="url(#${gid})"/>
+    <path d="${line(raw)}" fill="none" stroke="#a9a3f3" stroke-width="1" opacity=".55"/>
+    <path d="${line(sm)}" fill="none" stroke="#4f46e5" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${px(xs[iBest]).toFixed(1)}" cy="${py(sm[iBest]).toFixed(1)}" r="4" fill="#fff" stroke="#16a34a" stroke-width="2"/>
+    <circle cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}" r="5" fill="#4f46e5" stroke="#fff" stroke-width="2"/>
+    <text x="${(lastX + 9).toFixed(1)}" y="${(lastY + 4).toFixed(1)}" font-size="12.5" font-weight="700" fill="#4f46e5">${fv(sm[sm.length - 1])}</text>
+    <line class="vl" y1="${CH.T}" y2="${H - CH.B}" stroke="#4f46e5" stroke-dasharray="3 3" style="display:none"/></svg><div class="tip"></div></div>
+    <div class="legend"><i style="background:#4f46e5"></i>wygładzone <i style="background:#a9a3f3"></i>surowe <i class="o"></i>najniżej (krok ${fk(xs[iBest])})${clip ? ' · oś przycięta, pierwsze kroki są wyżej' : ''}</div>`;
+}
+document.addEventListener('mousemove', e => {  // hover: crosshair + tooltip with every metric at that step
+  const box = e.target.closest && e.target.closest('.chartbox');
+  $$('.chartbox').forEach(b => { if (b !== box) { b.querySelector('.tip').style.display = 'none'; b.querySelector('.vl').style.display = 'none'; } });
+  if (!box) return; const r = S.runs.find(x => x.name === box.dataset.run); if (!r) return;
+  const W = +box.dataset.w, rc = box.querySelector('svg').getBoundingClientRect(), pts = r.loss, xs = pts.map(p => p[0]), x0 = xs[0], x1 = xs[xs.length - 1];
+  const target = x0 + Math.min(1, Math.max(0, ((e.clientX - rc.left) - CH.L) / (W - CH.L - CH.R))) * (x1 - x0);
+  let bi = 0; xs.forEach((v, i) => { if (Math.abs(v - target) < Math.abs(xs[bi] - target)) bi = i; });
+  const p = pts[bi], x = CH.L + (p[0] - x0) / (x1 - x0 || 1) * (W - CH.L - CH.R), tip = box.querySelector('.tip'), vl = box.querySelector('.vl');
+  tip.style.display = 'block'; tip.style.left = Math.min(Math.max(x, 90), W - 90) + 'px'; tip.style.top = '30px';
+  tip.innerHTML = `<b>krok ${p[0]}</b><br>L1 ${fv(p[2])} · całk. ${fv(p[1])}${p.length > 3 ? `<br>KLD ${fv(p[3])} · grad ${fv(p[4])}<br>${fv(p[6])} s/krok · ${p[7]} próbek/s` : ''}`;
+  vl.setAttribute('x1', x); vl.setAttribute('x2', x); vl.style.display = '';
+});
+function spark(pts) {
+  if (pts.length < 3) return '';
+  const v = ema(col(pts, primary(pts))), lo = Math.min(...v), hi = Math.max(...v), n = v.length;
+  return `<svg viewBox="0 0 64 22"><path d="${v.map((y, i) => (i ? 'L' : 'M') + (i / (n - 1) * 64).toFixed(1) + ' ' + (20 - (y - lo) / (hi - lo || 1) * 18).toFixed(1)).join(' ')}" fill="none" stroke="#4f46e5" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+}
+const tile = (v, l, c) => `<div class="tile ${c || ''}"><b>${v}</b><span>${l}</span></div>`;
+const grp = (t, tiles) => `<div class="grp">${t}</div><div class="tiles">${tiles.join('')}</div>`;
+function runDetail(r, w) {
+  const m = r.meta, I = r.info || {}, pts = r.loss, full = pts.length && pts[0].length > 3, last = pts[pts.length - 1] || [], total = +m.steps || 0, step = last[0] || 0;
+  const pk = primary(pts), pn = METRICS[pk][1], l1 = col(pts, pk), sm = l1.length ? ema(l1) : [], now = sm[sm.length - 1], best = sm.length ? Math.min(...sm) : null, drop = l1.length ? Math.round((1 - now / l1[0]) * 100) : null;
+  const recent = pts.slice(-10), sps = full && recent.length ? 1 / mean(recent.map(p => p[6])) : null, bs = +m.batch || 0, frames = +I.frames || 0;
+  const epoch = full ? last[9] : null, epochs = frames && total && bs ? total * bs / frames : null;
+  const eta = sps && total && r.active ? (total - step) / sps : null, p10 = pts.length >= 12 ? (sm[sm.length - 1] / sm[Math.max(0, Math.floor(sm.length * .9) - 1)] - 1) * 100 : null;
+  const vd = verdict(pts), avail = Object.keys(METRICS).filter(k => pts.length && pts[0][METRICS[k][0]] != null);
+  if (!avail.includes(chartMode)) chartMode = pk;
+  return `<div class="dh"><h2>${r.name}</h2><span class="pill ${r.active ? 'run' : r.failed ? 'bad' : 'ok'}">${r.active ? 'trwa' : r.failed ? 'błąd' : 'gotowy'}</span>
+      ${r.active ? '' : `<button class="delbtn" onclick="twoStep(this,'Usuń trening',()=>delRun('${r.name}'))">Usuń trening</button>`}</div>
+    <div class="chips">${[I.params && `ACT · ${I.params} parametrów`, I.backbone, I.chunk && `chunk ${I.chunk}`, I.dim && `dim ${I.dim}`, m.dataset && (m.dataset + ((S.datasets.find(x => x.name === m.dataset) || {}).scenario ? ' · ' + scLabel(S.datasets.find(x => x.name === m.dataset).scenario) : '')), I.episodes && `${I.episodes} ep. / ${I.frames} klatek`, bs && `batch ${bs}`, m.gpu_pct && m.gpu_pct < 100 && `limit GPU ${m.gpu_pct}%`].filter(Boolean).map(c => `<span>${c}</span>`).join('')}</div>
+    ${r.failed ? '<div class="verdict bad">Trening zakończył się błędem. Szczegóły w logu na dole.</div>' : `
+    <div class="chartbar">${avail.length > 1 ? `<div class="seg">${avail.map(k => `<button class="${chartMode === k ? 'on' : ''}" onclick="setMode('${k}')">${METRICS[k][1]}</button>`).join('')}</div>` : ''}</div>
+    ${chart(r, w)}${vd[0] ? `<div class="verdict ${vd[0]}">${vd[1]}</div>` : ''}
+    ${grp('Postęp', [tile(total ? `${step}<small> / ${total}</small>` : step || '–', 'krok' + (total ? ` (${Math.round(step / total * 100)}%)` : '')), tile(epoch != null ? `${epoch.toFixed(1)}${epochs ? `<small> / ${epochs.toFixed(1)}</small>` : ''}` : '–', 'epoka (przebieg po danych)'), tile(r.active ? fdur(eta) : '–', 'do końca (szac.)'), tile(r.checkpoints.length, 'punktów kontrolnych')])}
+    ${grp('Jakość', [tile(fv(now), pn + ' teraz'), tile(fv(best), pn + ' najniżej'), tile(drop != null ? drop + '%' : '–', 'spadek od startu', drop > 50 ? 'good' : ''), tile(p10 != null ? (p10 > 0 ? '+' : '') + p10.toFixed(1) + '%' : '–', 'zmiana w ost. 10% kroków', p10 != null && p10 < -1 ? 'good' : '')])}
+    ${full ? grp('Wydajność i optymalizacja', [tile(sps ? sps.toFixed(2) : '–', 'kroków / s'), tile(last[7] || '–', 'próbek / s'), tile(last[8] != null ? last[8] + ' GB' : '–', 'pamięć GPU (proces)'), tile(fv(last[4]), 'norma gradientu'), tile(fv(last[3]), 'strata KLD'), tile(fv(last[5]), 'learning rate')]) : ''}`}
+    ${r.checkpoints.length ? `<div class="grp">Punkty kontrolne</div><div class="cks">${r.checkpoints.map(c => `<span class="ckw" data-run="${r.name}" data-ck="${c}" title="Prawy przycisk myszy: więcej opcji"><button class="ck" onclick="useModel('${r.name}|${c}')">krok ${parseInt(c)} <i>Testuj →</i></button>${r.active ? '' : `<button class="cx" title="Usuń ten punkt kontrolny" onclick="twoStep(this,'×',()=>delCk('${r.name}','${c}'))">×</button>`}</span>`).join('')}</div>` : ''}`;
+}
+function renderRuns() {
+  S.runs.forEach(fixSteps);
+  const rs = S.runs.slice().sort((a, b) => b.active - a.active || (b.mtime || 0) - (a.mtime || 0)), cks = [];
+  rs.forEach(r => r.checkpoints.slice().reverse().forEach(c => cks.push([r.name + '|' + c, `${r.name} · krok ${parseInt(c)}`])));
+  opts($('#evCk'), cks.length ? cks : [['', 'Brak modeli. Najpierw wytrenuj model.']]); $('#bEval').disabled = !cks.length || busy();
+  const sel = rs.find(r => r.name === selRun) || rs[0], w = Math.max(360, Math.round($('#runs').clientWidth || 720));
+  const sigR = JSON.stringify([rs, chartMode, sel && sel.name, w]); if (sigR === sig.runsHtml) return; sig.runsHtml = sigR;
+  setHtml($('#runs'), !rs.length ? '<p class="empty">Brak treningów. Uruchom pierwszy po lewej.</p>'
+    : `<div class="rlist">${rs.map(r => { const lp = r.loss.length ? r.loss[r.loss.length - 1] : null, v = lp ? (lp[2] != null ? lp[2] : lp[1]) : null;
+        return `<button class="ritem ${r === sel ? 'on' : ''}" data-run="${r.name}" title="Prawy przycisk myszy: więcej opcji" onclick="selectRun('${r.name}')"><b>${r.name}</b><div class="m"><span>${r.active ? '<span class="pill run" style="padding:1px 8px">trwa</span>' : r.failed ? 'błąd' : (v != null ? (lp[2] != null ? 'L1 ' : 'strata ') + fv(v) : 'gotowy')}</span>${spark(r.loss)}</div></button>`; }).join('')}</div>${runDetail(sel, w)}`);
+}
+async function delRun(n) { const r = await post('/api/run/delete', {name: n}); toast(r.error || `Usunięto trening ${n}`, r.error ? 'bad' : 'ok'); selRun = null; sig.runsHtml = null; refresh(); }
+async function delCk(n, c) { const r = await post('/api/run/delete', {name: n, checkpoint: c}); toast(r.error || `Usunięto punkt kontrolny ${parseInt(c)}`, r.error ? 'bad' : 'ok'); sig.runsHtml = null; refresh(); }
+// ---- right-click menu on a model square or a checkpoint
+const ctx = document.body.appendChild(Object.assign(document.createElement('div'), {id: 'ctx'}));
+const hideCtx = () => { ctx.style.display = 'none'; };
+function showCtx(x, y, title, items) {
+  ctx.innerHTML = `<div class="hd">${title}</div>`;
+  items.forEach(it => {
+    if (it === '-') return ctx.append(document.createElement('hr'));
+    const b = Object.assign(document.createElement('button'), {textContent: it.label, disabled: !!it.off, className: it.danger ? 'danger' : ''});
+    b.onclick = e => {
+      e.stopPropagation();
+      if (it.danger && !b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Na pewno? Kliknij jeszcze raz'; return; }
+      if (!it.keep) hideCtx(); it.fn(b);
+    };
+    ctx.append(b);
+  });
+  ctx.style.display = 'block'; ctx.style.left = Math.min(x, innerWidth - ctx.offsetWidth - 8) + 'px'; ctx.style.top = Math.min(y, innerHeight - ctx.offsetHeight - 8) + 'px';
+}
+const act = async (url, body, ok) => { const r = await post(url, body); toast(r.error || ok, r.error ? 'bad' : 'ok'); sig.runsHtml = null; refresh(); };
+function renameBox(r) {
+  ctx.innerHTML = `<div class="hd">Nowa nazwa</div><input id="rnIn" value="${r.name}" maxlength="40"><div class="row2"><button id="rnOk">Zmień</button></div>`;
+  const go = () => { const v = $('#rnIn').value.trim(); hideCtx(); if (v && v !== r.name) { if (selRun === r.name) selRun = v; act('/api/run/rename', {name: r.name, new: v}, `Zmieniono nazwę na ${v}`); } };
+  $('#rnOk').onclick = go; $('#rnIn').onkeydown = e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') hideCtx(); }; $('#rnIn').focus(); $('#rnIn').select();
+}
+document.addEventListener('contextmenu', e => {
+  const t = e.target.closest && e.target.closest('.ritem, .ckw'); if (!t) { if (otherMenus(e)) e.preventDefault(); else hideCtx(); return; }
+  const r = S.runs.find(x => x.name === t.dataset.run); if (!r) return;
+  e.preventDefault();
+  const ck = t.dataset.ck, last = r.checkpoints[r.checkpoints.length - 1], copyPath = p => navigator.clipboard.writeText(p).then(() => toast('Skopiowano ścieżkę', 'ok'));
+  if (ck) showCtx(e.clientX, e.clientY, `${r.name} · krok ${parseInt(ck)}`, [
+    {label: 'Testuj ten punkt', fn: () => useModel(`${r.name}|${ck}`)},
+    {label: 'Otwórz folder', fn: () => act('/api/run/open', {name: r.name, checkpoint: ck}, 'Otwieram folder…')},
+    {label: 'Kopiuj ścieżkę modelu', off: !r.path, fn: () => copyPath(`${r.path}\\checkpoints\\${ck}\\pretrained_model`)}, '-',
+    {label: 'Usuń punkt kontrolny', danger: true, off: r.active, fn: () => delCk(r.name, ck)}]);
+  else showCtx(e.clientX, e.clientY, r.name, [
+    {label: 'Pokaż szczegóły', fn: () => selectRun(r.name)},
+    {label: 'Zapisz punkt kontrolny teraz', off: !(r.active && job.kind === 'train' && job.control), fn: saveNow},
+    {label: last ? `Testuj (ostatni punkt, krok ${parseInt(last)})` : 'Testuj (brak punktów)', off: !last, fn: () => useModel(`${r.name}|${last}`)},
+    {label: 'Otwórz folder', off: !r.checkpoints.length, fn: () => act('/api/run/open', {name: r.name}, 'Otwieram folder…')},
+    {label: 'Kopiuj ścieżkę modelu', off: !r.path || !last, fn: () => copyPath(`${r.path}\\checkpoints\\${last}\\pretrained_model`)},
+    {label: 'Zmień nazwę…', off: r.active, keep: true, fn: () => renameBox(r)}, '-',
+    {label: 'Usuń trening', danger: true, off: r.active, fn: () => delRun(r.name)}]);
+});
+const copy = (t, msg = 'Skopiowano') => navigator.clipboard.writeText(t).then(() => toast(msg, 'ok'));
+function otherMenus(e) {  // right-click on datasets, episodes, results, overview cards and the log bar
+  const T = sel => e.target.closest && e.target.closest(sel), ep = T('.bars i'), card = T('[data-ds]'), res = T('[data-res]'), st = T('[data-go]'), dock = T('#logdock');
+  if (card) {
+    const d = S.datasets.find(x => x.name === card.dataset.ds); if (!d) return false;
+    const prev = n => { card.querySelector('select[data-ep]').value = n; showPreview(d.name, card.querySelector('button.ghost')); };
+    if (ep) showCtx(e.clientX, e.clientY, `${d.name} · epizod ${ep.dataset.ep}`, [{label: 'Podgląd klatek tego epizodu', fn: () => prev(ep.dataset.ep)}, {label: 'Kopiuj numer epizodu', fn: () => copy(ep.dataset.ep)}]);
+    else showCtx(e.clientX, e.clientY, d.name, [
+      {label: 'Podgląd klatek (wybrany epizod)', fn: () => prev(card.querySelector('select[data-ep]').value)},
+      {label: 'Nagrywaj dalej do tego datasetu', fn: async () => { if ((d.robot || 'sim') !== MODE) await setRobotMode(d.robot || 'sim'); $('#recDs').value = d.name; $('#recDs').onchange(); go('data'); }},
+      {label: 'Trenuj na tym datasecie', fn: () => { $('#trDs').value = d.name; go('train'); }},
+      {label: 'Testuj ze startem z tego datasetu', fn: () => { $('#evDs').value = d.name; go('test'); }}, '-',
+      {label: 'Otwórz folder', fn: () => act('/api/open', {dataset: d.name}, 'Otwieram folder…')},
+      {label: 'Kopiuj ścieżkę', off: !d.path, fn: () => copy(d.path)}, '-',
+      {label: 'Usuń dataset', danger: true, off: busy(), fn: () => act('/api/dataset/delete', {dataset: d.name}, `Usunięto dataset ${d.name}`)}]);
+    return true;
+  }
+  if (res) {
+    const r = S.results.find(x => x.file === res.dataset.res); if (!r) return false;
+    const n = r.checkpoint.split(/[\\\/]/), run = n[n.length - 4], step = n[n.length - 2];
+    showCtx(e.clientX, e.clientY, `${Math.round(r.rate * 100)}% · ${run} · krok ${parseInt(step)}`, [
+      {label: 'Testuj ten model ponownie', fn: () => useModel(`${run}|${step}`)},
+      {label: 'Pokaż ten model', fn: () => { go('train'); selectRun(run); }},
+      {label: 'Kopiuj wynik jako tekst', fn: () => copy(`${Math.round(r.rate * 100)}% (${r.successes} z ${r.episodes}) · ${run} krok ${parseInt(step)} · ${r.date.replace('T', ' ')}`)},
+      {label: 'Otwórz folder wyników', fn: () => act('/api/open', {}, 'Otwieram folder…')}, '-',
+      {label: 'Usuń wynik', danger: true, fn: () => act('/api/result/delete', {file: r.file}, 'Usunięto wynik')}]);
+    return true;
+  }
+  if (st) { showCtx(e.clientX, e.clientY, st.dataset.title, [{label: 'Przejdź do tej zakładki', fn: () => go(st.dataset.go)}, {label: 'Odśwież dane', fn: () => { refresh(); poll(); }}]); return true; }
+  if (dock) { showCtx(e.clientX, e.clientY, 'Log', [
+    {label: 'Kopiuj cały log', fn: () => copy($('#log').textContent, 'Skopiowano log')},
+    {label: $('#logdock').classList.contains('open') ? 'Ukryj log' : 'Pokaż log', fn: () => $('#bLog').click()}, '-',
+    {label: 'Zatrzymaj bieżące zadanie', danger: true, off: !busy(), fn: () => act('/api/job/stop', {}, 'Zatrzymano zadanie')}]); return true; }
+  return false;
+}
+document.addEventListener('click', e => { if (!ctx.contains(e.target)) hideCtx(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtx(); });
+window.addEventListener('scroll', hideCtx, true);
+function selectRun(n) { selRun = n; chartMode = 'l1'; sig.runsHtml = null; renderRuns(); }
+function setMode(m) { chartMode = m; sig.runsHtml = null; renderRuns(); }
+let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(renderRuns, 150); });
+function useModel(v) { go('test'); $('#evCk').value = v; $('#evCk').onchange(); }
+function sideLine(eps) {  // success per half of the front-camera image (y < 0 is its left half), to spot a one-sided weakness
+  if (!eps.length || eps[0].y == null) return '';
+  const L = eps.filter(e => e.y < 0), R = eps.filter(e => e.y >= 0), f = a => `${a.filter(e => e.success).length} z ${a.length}`;
+  return `<div class="small" style="margin-top:8px"><span class="muted">Obiekt po lewej stronie obrazu:</span> <b>${f(L)}</b> &nbsp; <span class="muted">po prawej:</span> <b>${f(R)}</b></div>`;
+}
+function renderResults() {
+  const rs = S.results;
+  $('#resList').innerHTML = rs.length ? rs.map(r => { const pct = Math.round(r.rate * 100), c = pct >= 60 ? 'ok' : pct >= 20 ? 'warn' : 'bad', n = r.checkpoint.split(/[\\\/]/);
+    return `<div class="card res" data-res="${r.file}"><div class="small muted">${r.date.replace('T', ' ')}</div><div class="big">${pct}% <small>${r.successes} z ${r.episodes}</small></div>${r.scenario ? `<span class="pill" style="margin-right:6px">${scLabel(r.scenario)}</span>` : ''}${r.robot === 'real' ? '<span class="pill run" style="margin-right:6px">prawdziwy follower</span>' : ''}${r.partial ? `<span class="pill warn" style="margin-right:6px">przerwany: ${r.episodes} z ${r.total} prób</span>` : ''}
+      <span class="pill ${c}">${n[n.length - 4]} · krok ${parseInt(n[n.length - 2])}</span>
+      ${sideLine(r.per_episode)}<div class="dots">${r.per_episode.map(e => `<i class="${e.success ? '' : 'f'}" title="Scena ${e.seed}: ${e.success ? 'udana po ' + e.seconds + ' s' : 'nieudana'}"></i>`).join('')}</div>
+      <div class="small muted" style="margin-top:10px">Zielony kwadrat = zadanie wykonane (limit ${r.max_seconds} s${r.robot === 'real' ? ', ocenione ręcznie' : ''}).</div></div>`; }).join('')
+    : '<div class="card empty" style="grid-column:1/-1">Brak wyników. Uruchom pierwszy test po lewej.</div>';
+}
+
+const sig = {}, same = (k, v) => { const s = JSON.stringify(v); if (sig[k] === s) return true; sig[k] = s; return false; };
+async function poll() { try { renderStatus(await get('/api/status')); } catch (e) {} }
+async function refresh() {
+  try { [S.datasets, S.runs, S.results] = await Promise.all([get('/api/datasets'), get('/api/runs'), get('/api/results')]); } catch (e) { return; }
+  if (!Object.keys(S.scenarios).length) { try { const sc = await get('/api/scenarios'); if (sc && !sc.error) { S.scenarios = sc; sig.d = null; } } catch (e) {} }  // an older server has no scenarios: the forms then behave as before
+  if (!same('d', S.datasets)) renderDatasets();  // unchanged cards are not rebuilt, so an open preview survives
+  if (!same('r', S.results)) renderResults();
+  renderRuns(); renderHome();
+}
+loadCfg().then(poll); refresh(); setInterval(poll, 2000); setInterval(refresh, 3000);  // renderers only touch the DOM when data changed, so this is safe while a menu or field is focused
+</script>
+</body>
+</html>

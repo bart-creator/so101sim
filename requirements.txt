@@ -1,0 +1,4 @@
+# Python 3.12. Install torch with CUDA first if you have an NVIDIA GPU: https://pytorch.org/get-started/locally/
+lerobot[feetech]==0.7.0
+mujoco>=3.2
+pillow
