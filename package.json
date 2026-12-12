@@ -1,0 +1,13 @@
+{
+  "name": "so101sim-media",
+  "private": true,
+  "description": "Only tooling that rebuilds the README screenshots and GIFs; the project itself is Python.",
+  "scripts": {
+    "media:screenshots": "node docs/capture/capture-screenshots.mjs",
+    "media:gifs": "node docs/capture/record-gifs.mjs"
+  },
+  "devDependencies": {
+    "gifsicle": "^7.0.1",
+    "playwright": "^1.66.0"
+  }
+}

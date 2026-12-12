@@ -19,37 +19,68 @@ You move a leader arm by hand, the panel records the successful attempts as a
 the arm on its own. It is for people who have built an SO-101 (or only its leader arm) and want to go from
 "the arm moves" to "the arm learned a task" without stitching LeRobot command lines together by hand.
 
-<!-- TODO: a 10-20 s GIF here: the leader moving, the follower or the simulated arm following, then the trained policy doing the task alone. -->
+<img src="docs/media/live-training.gif" width="880" alt="Training tab during a run: the GPU limit is lowered from 80% to 50% while training continues, then an earlier run is opened and its KLD loss curve is inspected with the hover tooltip">
+
+<!-- TODO: a 10-20 s clip with real hardware: the leader moving, the follower or the simulated arm following, then the trained policy doing the task alone. -->
 
 ## Features
 
 - Two modes. 1 arm: the leader drives a simulated SO-101 in MuJoCo and success is detected automatically.
   2 arms: the leader drives a physical follower, two USB cameras record, and you mark success with a key.
+  The mode is one click on the Start or Data tab ([GIF](docs/media/mode-switch.gif)).
 - Recording: only successful attempts are saved. Every attempt is logged next to the dataset.
 - Training: ACT via `lerobot-train`, with a live loss chart, a GPU limit you can change while it runs,
-  save-a-checkpoint-now and finish-early.
+  save-a-checkpoint-now and finish-early (GIF above).
 - Testing: in the simulator on scenes the model has not seen, with a success rate per run; on the real follower
   attempt by attempt.
 - Arm screen: both arms rendered from the SO-101 CAD model in their current pose, and per motor: position,
   temperature, voltage, load, current, servo error flags, torque on/off. P/I/D, acceleration and torque limit
   can be changed, joints moved with sliders, and calibration and motor-ID setup started from the panel.
-- Tasks: nine built in. Add your own as a Python file in [`tasks/`](tasks/): a name and an instruction are enough
-  for the real arm; add a scene and a success check to run it in the simulator.
+- Tasks: nine built in. Add your own as a Python file in [`tasks/`](tasks/), or from the form on the Data tab:
+  a name and an instruction are enough for the real arm; add a scene and a success check to run it in the simulator.
 - Settings in the panel: ports (picked from the detected list), arm ids, cameras with a preview, safety step,
   follower PID, English or Polish UI.
 
+Moving a joint from the Arms tab: the model and the motor table follow the arm as it travels (about 60°/s).
+
+<img src="docs/media/arm-control.gif" width="880" alt="Arms tab: dragging the Base and Elbow sliders of the follower; the rendered model and the motor table follow the arm as it moves">
+
+Adding a task from the Data tab: it is written to `tasks/<id>.py` and listed at once.
+
+<img src="docs/media/custom-task.gif" width="880" alt="Data tab: typing an id, a name and an instruction into the New task form; after Add task the new task appears in the list">
+
+Each GIF has an MP4 next to it in [`docs/media/`](docs/media/).
+
 ## Screenshots
 
-<img src="docs/start.png" alt="Start screen: mode choice and both arms rendered in their current pose">
+Start: the mode, the one suggested next step, both arms in their current pose.
 
-<img src="docs/ramiona.png" alt="Arms tab: model, joint sliders, readings of all six motors, tuning">
+<img src="docs/media/start-desktop-light.png" width="880" alt="Start screen: mode choice, the suggested next step (a training at 34%) and both arms rendered in their current pose with joint values">
 
-<sub>Taken without arms connected: the poses and motor readings are example values put into the page for the
-screenshot. Without arms the panel shows a greyed model and a message.</sub>
+Training: every run with a sparkline, and for the selected one the loss chart, a verdict and the numbers behind it.
 
-<img src="docs/scenarios.png" alt="The nine built-in tasks seen through the simulator's front camera">
+<img src="docs/media/training-desktop-light.png" width="880" alt="Training tab: list of runs with sparklines, run details and the smoothed L1 loss chart with a verdict line">
+
+<details>
+<summary>Arms, Data, Test and the built-in tasks</summary>
+
+<br>
+
+<img src="docs/media/arms-desktop-light.png" width="880" alt="Arms tab: follower model and readings of all six motors: position, raw value, temperature, voltage, load, current, torque, P/I/D, errors">
+
+<img src="docs/media/data-desktop-light.png" width="880" alt="Data tab: recording form and a dataset card with episode count, total length, mean episode, share of successful attempts and a bar per episode">
+
+<img src="docs/media/test-desktop-light.png" width="880" alt="Test tab: new test form and three results with success rate, success by object side and one dot per attempt">
+
+<img src="docs/scenarios.png" width="880" alt="The nine built-in tasks seen through the simulator's front camera">
 
 The nine built-in tasks, as the front camera that the policy learns from sees them.
+
+</details>
+
+<sub>The screenshots and GIFs use made-up demo data (datasets, runs, results, motor readings) served by
+[`docs/capture/demo.mjs`](docs/capture/demo.mjs); the arm pictures are real renders of the SO-101 model.
+The panel has one light theme and is laid out for desktop browsers, so there are no dark or mobile variants.</sub>
 
 ## Tech stack
 
@@ -153,7 +184,11 @@ sim/
   scenarios.py     task registry: built-in tasks + tasks/*.py
   config.py        config.json defaults
 tasks/             your own tasks, one Python file each (two examples)
-docs/              README images; make_images.py rebuilds them
+docs/
+  make_images.py   rebuilds hero.png and scenarios.png (renders, no browser)
+  capture/         Playwright scripts for the panel screenshots and GIFs, demo data
+  media/           their output: PNG, GIF, MP4
+package.json       Node tooling for docs/capture only; the project itself does not need Node
 SO-ARM100/         arm model and hardware files (git submodule)
 ```
 
@@ -208,6 +243,24 @@ python tasks/_check.py          # every task in tasks/
 ```
 
 There is no CI configuration yet.
+
+### Refreshing the screenshots and GIFs
+
+After a change to the panel's UI. Needs Node.js 18+, plus `ffmpeg` and
+[`gifski`](https://gif.ski/) on `PATH` for the GIFs (`cargo install gifski`; without it the script falls back to
+ffmpeg's palette, with worse colours). `oxipng` is used for PNGs if it is installed. The scripts start the panel
+themselves with the repo's Python (`.venv/` or a venv in the repo root; `PYTHON=...` overrides it) and need no arms.
+
+```bash
+npm install
+npx playwright install chromium
+npm run media:screenshots        # docs/media/*-desktop-light.png, 1160 px wide at 2x, cropped per tab
+npm run media:gifs               # docs/media/*.gif (880 px) and *.mp4, from lossless 2x frames
+npm run media:gifs -- arm-control   # one flow: arm-control, live-training, custom-task, mode-switch
+```
+
+The demo data lives in [`docs/capture/demo.mjs`](docs/capture/demo.mjs). `python docs/make_images.py` rebuilds
+`docs/hero.png` and `docs/scenarios.png`.
 
 ## Deployment
 

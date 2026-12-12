@@ -25,3 +25,6 @@ __pycache__/
 /sim/*.png
 !/sim/preview.png
 /panel/render_check.jpg
+
+# README media tooling (npm i)
+/node_modules/

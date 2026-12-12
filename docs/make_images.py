@@ -1,6 +1,6 @@
-"""Builds the README pictures: docs/hero.png (both arms rendered from the real SO-101 model), docs/scenarios.png and panel screenshots.
+"""Builds the README pictures: docs/hero.png (both arms rendered from the real SO-101 model) and docs/scenarios.png.
 
-Usage: python docs/make_images.py [start.jpg ramiona.jpg]   (raw browser screenshots of the panel, 1568 px wide)
+Usage: python docs/make_images.py   (panel screenshots and GIFs: npm run media:screenshots / media:gifs, see docs/capture/)
 The hero needs nothing else: it renders the model with panel/render.py.
 """
 import io
@@ -27,16 +27,6 @@ def hero():
     for k, t in enumerate(tiles):
         out.paste(t, (k * 1100, 8), mask)
     out.resize((1600, 622), Image.LANCZOS).save(HERE / "hero.png", optimize=True)  # transparent around the tiles: fits light and dark GitHub
-
-
-def shot(src, dst, box=(382, 4, 1162, 712)):
-    """A tight crop of a panel screenshot with rounded, transparent corners: no fake window chrome."""
-    im = Image.open(src).convert("RGB").crop(box)
-    mask = Image.new("L", im.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, im.width - 1, im.height - 1), 16, fill=255)
-    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    out.paste(im, (0, 0), mask)
-    out.save(dst, optimize=True)
 
 
 def scenarios():
@@ -74,7 +64,4 @@ def scenarios():
 if __name__ == "__main__":
     hero()
     scenarios()
-    if len(sys.argv) == 3:
-        shot(sys.argv[1], HERE / "start.png")
-        shot(sys.argv[2], HERE / "ramiona.png")
     print("ok")

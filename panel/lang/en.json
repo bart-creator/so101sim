@@ -352,6 +352,8 @@
 "{} zakończony": "{} finished",
 "{} zakończył się błędem": "{} failed",
 "{} trwa · {}": "{} running · {}",
+"trwa · {}": "running · {}",
+"{} / {} · {}% · jeszcze ok. {}": "{} / {} · {}% · about {} left",
 "zakończony": "finished",
 "zakończył się błędem": "failed",
 "zakończył się błędem (kod {})": "failed (code {})",
