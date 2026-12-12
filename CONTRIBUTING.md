@@ -10,7 +10,18 @@ Każda pomoc się przyda: zgłoszenie błędu, wynik treningu, nowy scenariusz, 
   python sim/env.py              # scenariusze symulatora
   python sim/test_real_robot.py  # nagrywanie w trybie 2 ramion na atrapach
   python panel/arms.py           # przeliczanie jednostek serw
+  python tasks/_check.py         # własne zadania z tasks/
   ```
+
+## Nowe zadanie
+
+Jedno zadanie to jeden plik w `tasks/`: opis i przykład w [tasks/README.md](tasks/README.md). Sprawdź go przez
+`python tasks/_check.py` i wyślij pull request z tym plikiem.
+
+## Nowy język
+
+Teksty panelu tłumaczy słownik `panel/lang/<kod>.json` (klucze to polskie teksty źródłowe, `{}` to liczba lub nazwa).
+Skopiuj `en.json`, przetłumacz wartości i dopisz kod do `LANGS` w `panel/index.html`. Okna nagrywania tłumaczy `sim/i18n.py`.
 
 ## Gdzie co jest
 

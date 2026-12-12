@@ -8,7 +8,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from scenarios import DEFAULT, SCENARIOS
+from scenarios import BUILTIN, DEFAULT, MODULES, SCENARIOS
 
 ROBOT = Path(__file__).resolve().parents[1] / "SO-ARM100/Simulation/SO101/so101_new_calib_camera.xml"
 JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
@@ -160,6 +160,8 @@ def build_model(scenario=DEFAULT, look=DEFAULT_LOOK):
         cap.add_joint(name="button_slide", type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[0, 0, 1], range=[-BUTTON_TRAVEL, 0],
                       limited=True, stiffness=300, damping=3)
         cap.add_geom(name="button_cap", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[0.022, 0.006], mass=0.02, rgba=BUTTON_OFF)
+    if scenario in MODULES and hasattr(MODULES[scenario], "build"):  # a custom task adds its own objects (tasks/*.py)
+        MODULES[scenario].build(spec, w)
     for i in range(SCENARIOS[scenario]["cubes"]):
         b = w.add_body(name=f"cube{i}", pos=[0.2, 0.0, CUBE_HALF + 0.001 * i])
         b.add_freejoint()
@@ -176,7 +178,10 @@ def build_model(scenario=DEFAULT, look=DEFAULT_LOOK):
 
 class PickPlaceEnv:
     def __init__(self, seed=None, scenario=DEFAULT, look=DEFAULT_LOOK):
+        if not SCENARIOS[scenario]["sim"]:
+            raise ValueError(f"Task '{scenario}' has no success() in its file, so it runs on the real arm only.")
         self.scenario, self.look = scenario, look
+        self.task = MODULES.get(scenario)  # custom task module, or None for a built-in one
         self.model = build_model(scenario, look)
         self.cz = BLOCK_HALF[2] if scenario == "knock" else CUBE_HALF  # resting height of an object's centre
         self.data = mujoco.MjData(self.model)
@@ -260,6 +265,17 @@ class PickPlaceEnv:
             self.model.geom_rgba[self.cap_geom] = BUTTON_OFF
         elif sc in ("lift", "knock"):
             self._put_cube(0, self._sample_xy())
+        elif self.task is not None:
+            if hasattr(self.task, "reset"):
+                self.task.reset(self)
+            else:  # default: the task's cubes anywhere in the sector, apart from each other
+                pts = []
+                while len(pts) < len(self.cube_adr):
+                    p = self._sample_xy()
+                    if all(np.linalg.norm(p - q) >= STACK_MIN_DIST for q in pts):
+                        pts.append(p)
+                for i, p in enumerate(pts):
+                    self._put_cube(i, p)
         if arm_action is not None:
             q = action_to_ctrl(arm_action)
             self.data.qpos[self.qadr] = q
@@ -276,6 +292,8 @@ class PickPlaceEnv:
             self._hold = self._hold + 1 if self.data.qpos[self.cube_adr[0] + 2] > LIFT_Z else 0
         elif self.scenario == "button":  # the cap turns green while pressed: visible feedback in the camera images
             self.model.geom_rgba[self.cap_geom] = BUTTON_ON if self._pressed() else BUTTON_OFF
+        elif self.task is not None and hasattr(self.task, "step"):  # per-step state of a custom task (timers, colours)
+            self.task.step(self)
 
     def state(self):
         return qpos_to_state(self.data.qpos[self.qadr])
@@ -301,7 +319,11 @@ class PickPlaceEnv:
 
     def focus_xy(self):
         """Table position of the thing the task is about (first cube, or the button): used to report results per side."""
-        return self.button_center if self.scenario == "button" else self.data.qpos[self.cube_adr[0]:self.cube_adr[0] + 2].copy()
+        if self.task is not None and hasattr(self.task, "focus_xy"):
+            return np.asarray(self.task.focus_xy(self))
+        if self.scenario == "button":
+            return self.button_center
+        return self.data.qpos[self.cube_adr[0]:self.cube_adr[0] + 2].copy() if self.cube_adr else np.zeros(2)
 
     def _cube_pos(self, i):
         a = self.cube_adr[i]
@@ -323,8 +345,14 @@ class PickPlaceEnv:
     def _pressed(self):
         return self.data.qpos[self.button_adr] < -BUTTON_PRESSED
 
+    # public names for task files (tasks/*.py): sample a spot, place a cube, read a cube's state
+    sample_xy, sample_apart, put_cube = _sample_xy, _sample_apart, _put_cube
+    cube_pos, cube_speed, touches_robot = _cube_pos, _cube_speed, _touches_robot
+
     def success(self):
         sc = self.scenario
+        if self.task is not None:
+            return bool(self.task.success(self))
         if sc in BIN_SCENARIOS:
             return self.cubes_in_bin() >= BIN_SCENARIOS[sc]
         if sc == "stack":  # red cube resting on the green one, hand off it, green one still on the table
@@ -353,7 +381,7 @@ class PickPlaceEnv:
 if __name__ == "__main__":  # self-check + preview images (one row per scenario: front | wrist)
     from PIL import Image
     rows = []
-    for sc in SCENARIOS:
+    for sc in BUILTIN:  # custom tasks have their own checks (tasks/test_tasks.py)
         env = PickPlaceEnv(seed=0, scenario=sc)
         obs = env.reset()
         assert obs["images"]["front"].shape == (CAM_H, CAM_W, 3) and not env.success(), sc

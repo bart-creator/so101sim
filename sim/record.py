@@ -16,6 +16,7 @@ from pathlib import Path
 import mujoco.viewer
 
 import config
+from i18n import task_text, tr
 from dataset_io import dataset_look, dataset_robot, dataset_scenario, frame, open_dataset, set_look, set_robot, set_scenario
 from env import NEW_LOOK, PickPlaceEnv
 from leader_io import Leader
@@ -40,10 +41,10 @@ def main():
     existing = (root / "meta" / "info.json").exists()
     scenario = dataset_scenario(root) if existing else (args.scenario or DEFAULT)
     if existing and args.scenario and args.scenario != scenario:
-        raise SystemExit(f"Dataset {root.name} jest scenariuszem '{scenario}', nie '{args.scenario}'. Wybierz inny dataset.")
+        raise SystemExit(tr("Dataset {} is task '{}', not '{}'. Pick another dataset.", root.name, scenario, args.scenario))
     robot = dataset_robot(root) if existing else (args.robot or "sim")
     if existing and args.robot and args.robot != robot:
-        raise SystemExit(f"Dataset {root.name} jest nagrany w trybie '{robot}', nie '{args.robot}'. Wybierz inny dataset.")
+        raise SystemExit(tr("Dataset {} was recorded in mode '{}', not '{}'. Pick another dataset.", root.name, robot, args.robot))
     real = robot == "real"
     task = SCENARIOS[scenario]["task"]
     look = dataset_look(root) if existing else NEW_LOOK  # an existing dataset keeps the cameras it was recorded with
@@ -75,16 +76,17 @@ def main():
     recording, n_frames, settle, t_start = False, 0, None, 0
     print(f"Dataset: {root}  ({ds.num_episodes} episodes so far, target {args.target})")
     print(f"Scenario: {SCENARIOS[scenario]['label']}: {SCENARIOS[scenario]['goal']}")
-    help = ("SPACJA = start   S = udane, zapisz   D = odrzuć   (zamknij okno = koniec)" if real
+    help = (tr("SPACE = start   S = success, save   D = discard   (close window = end)") if real
             else "SPACE = start, D = discard, R = new scene. Move the leader like in practice; the arm follows it.")
     print(help)
     if real:
         from real_robot import RealViewer
-        viewer = RealViewer(env, on_key, f"Nagrywanie: {SCENARIOS[scenario]['label']}", SCENARIOS[scenario]["goal"] + "\n" + help)
+        viewer = RealViewer(env, on_key, tr("Recording: {}", task_text(SCENARIOS[scenario], "label")),
+                            task_text(SCENARIOS[scenario], "goal") + "\n" + help)
         status = viewer.set_status
     else:
         viewer, status = mujoco.viewer.launch_passive(env.model, env.data, key_callback=on_key), lambda *a: None
-    status("Gotowe. SPACJA = start nagrania")
+    status(tr("Ready. SPACE = start recording"))
     try:
         with viewer as v:
             while v.is_running() and ds.num_episodes < args.target:
@@ -96,7 +98,7 @@ def main():
                     if keys["start"]:
                         recording, n_frames, settle, t_start = True, 0, None, time.perf_counter()
                         print("● recording...")
-                        status("● NAGRYWANIE  (S = udane, D = odrzuć)", "red")
+                        status(tr("● RECORDING  (S = success, D = discard)"), "red")
                     keys.update(start=False, reset=False, discard=False, ok=False)
                     env.step(a)
                 else:
@@ -123,7 +125,7 @@ def main():
                         keys.update(start=False, reset=False, discard=False, ok=False)
                         env.reset(arm_action=a)
                         print("New scene. SPACE to record the next one.")
-                        status(f"{'✔ zapisano' if ok else '✘ odrzucono'} · {ds.num_episodes} epizodów. Ustaw scenę, SPACJA = następny",
+                        status(tr("{} · {} episodes. Set up the scene, SPACE = next", tr("✔ saved") if ok else tr("✘ discarded"), ds.num_episodes),
                                "green" if ok else "black")
                 v.sync()
                 time.sleep(max(0, 1 / 30 - (time.perf_counter() - t0)))

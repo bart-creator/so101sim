@@ -16,6 +16,7 @@ import numpy as np
 import torch
 
 import config
+from i18n import tr
 from dataset_io import FEATURES, dataset_look, dataset_robot, dataset_scenario
 from env import PickPlaceEnv
 from lerobot.policies.act.modeling_act import ACTPolicy
@@ -89,7 +90,8 @@ def main():
         cfg = config.load()
         env = RealEnv(cfg)
         on_key = lambda k: keys.update({32: {"start": True}, ord("S"): {"ok": True}, ord("F"): {"fail": True}}.get(k, {}))
-        viewer = RealViewer(env, on_key, "Test modelu na followerze", "SPACJA = start próby   S = udana   F = nieudana   (zamknij okno = koniec)")
+        viewer = RealViewer(env, on_key, tr("Model test on the follower"),
+                            tr("SPACE = start attempt   S = success   F = fail   (close window = end)"))
     else:
         env = PickPlaceEnv(scenario=scenario, look=dataset_look(args.dataset_root))
         if args.view:
@@ -110,14 +112,14 @@ def main():
         obs = env.reset(seed=args.seed + ep, arm_action=start)
         if real:  # the operator sets up the table, then starts the episode
             keys.update(start=False, ok=False, fail=False)
-            viewer.set_status(f"Próba {ep + 1}/{args.episodes}: ustaw scenę i naciśnij SPACJĘ")
+            viewer.set_status(tr("Attempt {}/{}: set up the scene and press SPACE", ep + 1, args.episodes))
             while not keys["start"] and viewer.is_running() and not finish_requested():
                 viewer.sync()
                 time.sleep(1 / 30)
             if not viewer.is_running() or finish_requested():
                 stopped = True
                 break
-            viewer.set_status(f"Próba {ep + 1}: model steruje  (S = udana, F = nieudana)", "red")
+            viewer.set_status(tr("Attempt {}: the model is driving  (S = success, F = fail)", ep + 1), "red")
             obs = env.observe()
         fxy = env.focus_xy()  # where the object is, to report success per side (unknown on a real table)
         policy.reset(); pre.reset(); post.reset()

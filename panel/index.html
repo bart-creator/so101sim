@@ -244,6 +244,16 @@
           <label>Cel: łączna liczba epizodów</label><input id="recTarget" type="number" min="1" value="50">
           <button class="btn" id="bRecord">Rozpocznij nagrywanie</button>
           <div class="hint" id="recHint"></div></div>
+        <div class="card"><h2>Własne zadania</h2><p class="sub">Każde zadanie to jeden plik .py w folderze tasks/. Sama nazwa i polecenie wystarczą do nagrywania na prawdziwym ramieniu; scena i warunek sukcesu w pliku dodają symulator.</p>
+          <div id="taskList"></div>
+          <details><summary>Nowe zadanie</summary><div>
+            <label>Id (nazwa pliku)</label><input id="ntId" placeholder="cup_on_coaster" maxlength="41">
+            <label>Nazwa</label><input id="ntLabel" maxlength="300">
+            <label>Polecenie (zapisywane w datasecie)</label><input id="ntTask" placeholder="Pick up the cup and put it on the coaster" maxlength="300">
+            <label>Cel (dla osoby nagrywającej)</label><input id="ntGoal" maxlength="300">
+            <label class="check"><input type="checkbox" id="ntSim"> Także w symulatorze (tworzy plik z przykładu do edycji)</label>
+            <button class="btn small" onclick="addTask()">Dodaj zadanie</button></div></details>
+          <div class="btnrow" style="margin-top:12px"><button class="btn ghost small" onclick="act('/api/open', {tasks: 1}, 'Otwieram folder…')">Otwórz folder zadań</button><button class="btn ghost small" onclick="loadTasks().then(() => toast('Wczytano zadania', 'ok'))">Wczytaj ponownie</button></div></div>
         <div class="card"><h2>Ćwiczenie</h2><p class="sub">Sterowanie bez nagrywania, żeby się wprawić.</p><div id="tpRow" style="display:none"><label>Scenariusz</label><select id="tpSc"></select></div><button class="btn ghost" id="bTeleop">Otwórz symulację</button></div>
       </div>
       <div class="grid" id="dsList"></div>
@@ -286,6 +296,8 @@
     <div class="grid g2">
       <div class="card"><h2>Tryb pracy</h2><p class="sub">Ile ramion podłączasz.</p>
         <div class="modeseg" id="modeSeg2" style="margin:12px 0 0"></div>
+        <h2 style="margin-top:20px">Język</h2><p class="sub">Język panelu i okien nagrywania.</p>
+        <select id="cfLang" onchange="post('/api/config', {lang: this.value}).then(() => location.reload())"></select>
         <h2 style="margin-top:20px">Porty USB</h2><p class="sub">Nie wiesz, który port jest który? Odłącz jedno ramię i kliknij „Odśwież”: zniknie jego port.</p>
         <div class="row"><div><label>Leader: port</label><select id="cfLeaderPort"></select></div><div><label>Leader: nazwa (id kalibracji)</label><input id="cfLeaderId"></div></div>
         <div id="cfFollowerRow"><div class="row"><div><label>Follower: port</label><select id="cfFollowerPort"></select></div><div><label>Follower: nazwa (id kalibracji)</label><input id="cfFollowerId"></div></div></div>
@@ -326,7 +338,52 @@ $$('nav button').forEach(b => b.onclick = () => go(b.dataset.t));
 const busy = () => job.state === 'running';
 
 async function start(kind, params) { const r = await post('/api/job/start', {kind, params}); if (r.error) toast(r.error, 'bad'); else { autoOpened = false; poll(); } }
-const scLabel = k => (S.scenarios[k] || {}).label || k || '';
+// ---- language: the source text below is Polish; lang/<code>.json maps it to other languages ({} = a number or name).
+// A MutationObserver translates every text node and title/placeholder/alt as it appears, so templates stay as they are.
+const LANGS = {en: 'English', pl: 'Polski'};
+let LANG = 'en', DICT = {}, PATS = [];
+const norm = t => t.replace(/\s+/g, ' ').trim();
+const esc = t => t.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+function tr(s) {
+  const t = norm(s); if (!t || LANG === 'pl') return s;
+  let o = DICT[t];
+  if (o == null) for (const [re, v] of PATS) { const m = t.match(re); if (m) { let i = 1; o = v.replace(/\{\}/g, () => { const g = m[i++]; return DICT[g] != null ? DICT[g] : g; }); break; } }
+  return o == null ? s : s.replace(s.trim(), o);
+}
+const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE']);
+function trNode(n) {
+  if (n.nodeType === 3) { if (n.parentNode && !SKIP.has(n.parentNode.nodeName) && !n.parentNode.closest('#log')) { const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } return; }
+  if (n.nodeType !== 1 || SKIP.has(n.nodeName) || n.id === 'log') return;
+  for (const a of ['title', 'placeholder', 'alt']) if (n.hasAttribute(a)) { const v = tr(n.getAttribute(a)); if (v !== n.getAttribute(a)) n.setAttribute(a, v); }
+  n.childNodes.forEach(trNode);
+}
+async function setLang(l) {
+  LANG = LANGS[l] ? l : 'en'; document.documentElement.lang = LANG;
+  if (LANG !== 'pl') { try { DICT = await get(`/lang/${LANG}.json`); } catch (e) { DICT = {}; } }
+  PATS = Object.entries(DICT).filter(([k]) => k.includes('{}')).sort((x, y) => y[0].length - x[0].length).map(([k, v]) => [new RegExp('^' + k.split('{}').map(esc).join('(.+?)') + '$'), v]);
+  trNode(document.body); document.title = 'SO-101 · ' + tr('Panel');
+}
+new MutationObserver(ms => { if (LANG === 'pl') return; for (const m of ms) { if (m.type === 'characterData') trNode(m.target); else m.addedNodes.forEach(trNode); } })
+  .observe(document.body, {childList: true, subtree: true, characterData: true});
+
+// ---- your own tasks (tasks/*.py)
+async function loadTasks() {
+  const r = await get('/api/scenarios').catch(() => null); if (!r || r.error) return;
+  S.scenarios = r.tasks; S.broken = r.broken || {}; sig.d = null; renderDatasets(); renderTasks();
+}
+function renderTasks() {
+  const mine = Object.entries(S.scenarios).filter(([, v]) => v.custom), bad = Object.entries(S.broken || {});
+  setHtml($('#taskList'), (!mine.length && !bad.length ? '<p class="small muted">Brak własnych zadań. Dodaj pierwsze poniżej albo skopiuj plik z tasks/.</p>' : '')
+    + mine.map(([k, v]) => `<div class="small" style="margin-top:8px"><b>${scLabel(k)}</b> <span class="muted">${k}.py</span> <span class="pill">${v.sim ? 'symulator + prawdziwe ramię' : 'tylko prawdziwe ramię'}</span></div>`).join('')
+    + bad.map(([f, e]) => `<div class="small" style="margin-top:8px"><b>${f}</b> <span class="pill bad">nie wczytuje się</span><pre class="small muted" style="white-space:pre-wrap;margin:4px 0 0">${e.replace(/[<>&]/g, c => ({'<': '&lt;', '>': '&gt;', '&': '&amp;'})[c])}</pre></div>`).join(''));
+}
+async function addTask() {
+  const b = {id: $('#ntId').value.trim(), label: $('#ntLabel').value.trim(), task: $('#ntTask').value.trim(), goal: $('#ntGoal').value.trim(), sim: $('#ntSim').checked};
+  const r = await post('/api/task/create', b); if (r.error) return toast(r.error, 'bad');
+  toast(`Dodano zadanie ${b.id}`, 'ok'); ['#ntId', '#ntLabel', '#ntTask', '#ntGoal'].forEach(id => $(id).value = ''); await loadTasks();
+}
+const scText = (k, f) => { const s = S.scenarios[k] || {}; return (LANG !== 'en' && s[LANG] && s[LANG][f]) || s[f] || (f === 'label' ? k : '') || ''; };
+const scLabel = k => scText(k, 'label');
 function recParams() {  // an existing dataset keeps its scenario and mode; "＋ Nowy" entries create so101_<scenario> (sim) or real_<scenario> (2 arms)
   const v = $('#recDs').value || 'new:pickplace';
   if (v.startsWith('new:')) return {dataset: (MODE === 'real' ? 'real_' : 'so101_') + v.slice(4), scenario: v.slice(4), robot: MODE};
@@ -351,6 +408,7 @@ function renderMode() {
 async function setRobotMode(m) { const r = await post('/api/config', {mode: m}); if (r.error) return toast(r.error, 'bad'); MODE = m; renderMode(); sig.d = null; renderDatasets(); poll(); }
 async function loadCfg() {
   const c = await get('/api/config'); if (c.error) return; S.cfg = c.config; S.ports = c.ports; MODE = c.config.mode;
+  opts($('#cfLang'), Object.entries(LANGS)); $('#cfLang').value = c.config.lang || 'en';
   const po = cur => { const l = S.ports.map(p => [p.device, `${p.device} · ${p.desc}`]); if (!l.some(p => p[0] === cur)) l.unshift([cur, `${cur} (nie podłączony)`]); return l; };
   opts($('#cfLeaderPort'), po(c.config.leader_port)); $('#cfLeaderPort').value = c.config.leader_port;
   opts($('#cfFollowerPort'), po(c.config.follower_port)); $('#cfFollowerPort').value = c.config.follower_port;
@@ -371,7 +429,7 @@ async function camPrev(which) {
   if (!r.ok) return toast((await r.json()).error, 'bad'); $('#cp' + which).src = URL.createObjectURL(await r.blob());
 }
 $('#bRecord').onclick = () => start('record', {...recParams(), target:$('#recTarget').value});
-$('#recDs').onchange = () => { const sc = recParams().scenario, g = (S.scenarios[sc] || {}).goal; $('#recGoal').textContent = g || ''; };
+$('#recDs').onchange = () => { const sc = recParams().scenario, g = scText(sc, 'goal'); $('#recGoal').textContent = g || ''; };
 $('#bTeleop').onclick = () => start('teleop', {scenario: $('#tpSc').value || undefined, robot: MODE});
 $('#bTrain').onclick = () => start('train', {dataset:$('#trDs').value, steps:$('#trSteps').value, batch:$('#trBatch').value, name:$('#trName').value.trim(), gpu_pct:V >= 2 ? $('#trGpu').value : undefined});
 $('#evCk').onchange = () => { const r = S.runs.find(x => x.name === ($('#evCk').value || '|').split('|')[0]); if (r && r.meta.dataset && [...$('#evDs').options].some(o => o.value === r.meta.dataset)) $('#evDs').value = r.meta.dataset; $('#evDs').onchange(); };  // the scene comes from the dataset, so follow the model
@@ -492,9 +550,9 @@ function renderHome() {
 function renderDatasets() {
   const ds = S.datasets, lbl = d => `${d.name} · ${d.robot === 'real' ? '2 ramiona · ' : ''}${scLabel(d.scenario)}`, names = ds.map(d => [d.name, lbl(d)]);
   const mine = ds.filter(d => (d.robot || 'sim') === MODE), have = new Set(mine.map(d => d.scenario));  // recording continues only datasets of the current mode
-  const fresh = Object.keys(S.scenarios).filter(k => !have.has(k)).map(k => ['new:' + k, '＋ Nowy: ' + scLabel(k)]);
+  const fresh = Object.keys(S.scenarios).filter(k => !have.has(k) && (MODE === 'real' || S.scenarios[k].sim)).map(k => ['new:' + k, '＋ Nowy: ' + scLabel(k)]);
   opts($('#recDs'), mine.map(d => [d.name, lbl(d)]).concat(fresh)); opts($('#trDs'), names); opts($('#evDs'), names); $('#evDs').onchange();
-  opts($('#tpSc'), Object.keys(S.scenarios).map(k => [k, scLabel(k)])); $('#tpRow').style.display = Object.keys(S.scenarios).length > 1 ? '' : 'none'; $('#recDs').onchange();
+  opts($('#tpSc'), Object.keys(S.scenarios).filter(k => MODE === 'real' || S.scenarios[k].sim).map(k => [k, scLabel(k)])); $('#tpRow').style.display = Object.keys(S.scenarios).length > 1 ? '' : 'none'; $('#recDs').onchange();
   $('#dsList').innerHTML = !ds.length ? '<div class="card empty">Brak datasetów. Nagraj pierwsze demonstracje po lewej.</div>' : ds.map(d => { const mx = Math.max(1, ...d.lengths), a = d.attempts, tot = a.ok + a.discarded + a.timeout;
     return `<div class="card" data-ds="${d.name}"><h2>${d.name}</h2>${d.scenario ? `<span class="pill" style="margin:-6px 6px 10px 0;display:inline-block">${scLabel(d.scenario)}</span>` : ''}<span class="pill ${d.robot === 'real' ? 'run' : ''}" style="margin:-6px 0 10px;display:inline-block">${d.robot === 'real' ? '2 ramiona · prawdziwy robot' : '1 ramię · symulator'}</span><div class="stats">
       <div><b>${d.episodes}</b><span class="muted small">epizodów</span></div><div><b>${(d.frames / d.fps / 60).toFixed(1)} min</b><span class="muted small">łącznie</span></div>
@@ -715,7 +773,7 @@ const sig = {}, same = (k, v) => { const s = JSON.stringify(v); if (sig[k] === s
 async function poll() { try { renderStatus(await get('/api/status')); } catch (e) {} }
 async function refresh() {
   try { [S.datasets, S.runs, S.results] = await Promise.all([get('/api/datasets'), get('/api/runs'), get('/api/results')]); } catch (e) { return; }
-  if (!Object.keys(S.scenarios).length) { try { const sc = await get('/api/scenarios'); if (sc && !sc.error) { S.scenarios = sc; sig.d = null; } } catch (e) {} }  // an older server has no scenarios: the forms then behave as before
+  if (!Object.keys(S.scenarios).length) await loadTasks();
   if (!same('d', S.datasets)) renderDatasets();  // unchanged cards are not rebuilt, so an open preview survives
   if (!same('r', S.results)) renderResults();
   renderRuns(); renderHome();
@@ -800,7 +858,7 @@ async function diagPoll(force) {
     $('#tP').dataset.arm = ARM; $('#tP').value = m.p; $('#tI').value = m.i; $('#tD').value = m.d; $('#tAcc').value = m.accel; $('#tTl').value = m.torque_limit; }
 }
 setInterval(armPoll, 140); setInterval(diagPoll, 1000);
-loadCfg().then(poll); refresh(); setInterval(poll, 2000); setInterval(refresh, 3000);  // renderers only touch the DOM when data changed, so this is safe while a menu or field is focused
+loadCfg().then(() => setLang(S.cfg ? S.cfg.lang : 'en')).then(() => { poll(); refresh(); }); setInterval(poll, 2000); setInterval(refresh, 3000);  // renderers only touch the DOM when data changed, so this is safe while a menu or field is focused
 </script>
 </body>
 </html>

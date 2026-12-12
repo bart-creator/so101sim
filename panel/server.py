@@ -23,6 +23,7 @@ SIM = ROOT / "sim"
 sys.path.insert(0, str(SIM))
 import config  # noqa: E402  (plain data modules)
 from arms import Arms  # noqa: E402
+import scenarios as tasks  # noqa: E402
 from scenarios import DEFAULT, SCENARIOS  # noqa: E402
 DATASETS, OUTPUTS, RESULTS = ROOT / "datasets", ROOT / "outputs", ROOT / "results"
 PANEL_RUNS = ROOT / "panel_runs"  # per-run metadata + log; lerobot-train refuses an output dir that already exists
@@ -230,17 +231,24 @@ def dataset_robot(root):
     return f.read_text().strip() if f.exists() else "sim"
 
 
+def sim_ok(sc, rb):
+    if rb == "sim" and not SCENARIOS[sc]["sim"]:
+        raise Bad("To zadanie nie ma kodu symulatora (success() w pliku): użyj go w trybie 2 ramion.")
+
+
 def build(kind, p):
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     if kind == "teleop":
         sc, rb = scenario(p.get("scenario")), robot(p.get("robot") or config.load()["mode"])
+        sim_ok(sc, rb)
         return [str(PY), "-u", str(SIM / "teleop_view.py"), "--scenario", sc, "--robot", rb], {"scenario": sc, "robot": rb}
     if kind == "record":
         ds = name(p.get("dataset"), "nazwa datasetu")
         sc = scenario(p.get("scenario"))  # only used for a NEW dataset; record.py refuses a mismatch with an existing one
         rb = dataset_robot(DATASETS / ds) if (DATASETS / ds / "meta" / "info.json").exists() else robot(p.get("robot") or "sim")
+        sim_ok(sc, rb)
         return [str(PY), "-u", str(SIM / "record.py"), "--root", str(DATASETS / ds), "--scenario", sc, "--robot", rb,
-                "--target", str(num(p.get("target"), 1, 500, "Liczba epizodów"))], {"dataset": ds, "scenario": sc, "robot": rb}
+                "--target", str(num(p.get("target"), 1, 1_000_000, "Liczba epizodów"))], {"dataset": ds, "scenario": sc, "robot": rb}
     if kind == "train":
         ds = name(p.get("dataset"), "nazwa datasetu")
         if not (DATASETS / ds / "meta" / "info.json").exists():
@@ -249,7 +257,7 @@ def build(kind, p):
         out = OUTPUTS / run
         if out.exists() or (PANEL_RUNS / run).exists():
             run, out = f"{run}_{stamp}", OUTPUTS / f"{run}_{stamp}"
-        steps, batch = num(p.get("steps"), 1, 500000, "Kroki"), num(p.get("batch"), 1, 128, "Batch")
+        steps, batch = num(p.get("steps"), 1, 100_000_000, "Kroki"), num(p.get("batch"), 1, 4096, "Batch")
         gpu_pct = num(p.get("gpu_pct", 100), 10, 100, "Limit GPU (%)")
         device = p.get("device", "cuda")
         if device not in ("cuda", "cpu"):
@@ -267,7 +275,7 @@ def build(kind, p):
             raise Bad("Nie ma takiego checkpointu.")
         ds = name(p.get("dataset") or "so101_pickplace", "nazwa datasetu")
         RESULTS.mkdir(exist_ok=True)
-        n_ep = num(p.get("episodes"), 1, 200, "Liczba prób")
+        n_ep = num(p.get("episodes"), 1, 1_000_000, "Liczba prób")
         cmd = [str(PY), "-u", str(SIM / "evaluate.py"), "--checkpoint", str(ck), "--episodes",
                str(n_ep), "--dataset-root", str(DATASETS / ds),
                "--json", str(RESULTS / f"{stamp}_{run}_{step}.json")]
@@ -352,9 +360,42 @@ def delete_dataset(body):
     shutil.rmtree(d)
 
 
+TASK_ID = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
+
+
+def create_task(body):
+    """Write tasks/<id>.py: TASK only (real arm), or a copy of the simulator example with this TASK, to edit."""
+    tid = body.get("id")
+    if not isinstance(tid, str) or not TASK_ID.match(tid):
+        raise Bad("Id zadania: małe litery, cyfry i _, na początku litera (2-41 znaków).")
+    if tid in tasks.BUILTIN or (tasks.TASKS_DIR / f"{tid}.py").exists():
+        raise Bad("Zadanie o takim id już istnieje.")
+    meta = {}
+    for k in ("label", "task", "goal"):
+        v = body.get(k, "")
+        if not isinstance(v, str) or len(v) > 300 or (k != "goal" and not v.strip()):
+            raise Bad(f"Pole {k}: do 300 znaków" + ("" if k == "goal" else ", wymagane") + ".")
+        meta[k] = v.strip() or meta.get("task", "")
+    lines = ["TASK = {"] + [f"    {k!r}: {v!r}," for k, v in meta.items()]  # repr(): the text cannot break out of the string
+    if body.get("sim"):
+        src = (tasks.TASKS_DIR / "example_corner.py").read_text(encoding="utf-8")
+        a, b = src.index("TASK = {"), src.index("}\n", src.index("TASK = {")) + 2
+        lines += ['    "cubes": 1,', "}"]
+        text = '"""Made in the panel from the simulator example: edit build/reset/success below."""\n' + src[src.index("import mujoco"):a] + "\n".join(lines) + "\n" + src[b:]
+    else:
+        text = '"""Made in the panel: a real-arm-only task (2-arm mode)."""\n\n' + "\n".join(lines + ["}"]) + "\n"
+    tasks.TASKS_DIR.mkdir(exist_ok=True)
+    (tasks.TASKS_DIR / f"{tid}.py").write_text(text, encoding="utf-8")
+    tasks.load()
+    if f"{tid}.py" in tasks.BROKEN:
+        (tasks.TASKS_DIR / f"{tid}.py").unlink()  # never leave a broken file behind
+        tasks.load()
+        raise Bad("Plik zadania nie wczytuje się: " + tasks.BROKEN[f"{tid}.py"][-200:])
+
+
 def open_folder(body):
-    """Show a dataset folder or the results folder in Windows Explorer."""
-    d = DATASETS / name(body["dataset"], "dataset") if body.get("dataset") else RESULTS
+    """Show a dataset folder, the tasks folder or the results folder in the file manager."""
+    d = tasks.TASKS_DIR if body.get("tasks") else DATASETS / name(body["dataset"], "dataset") if body.get("dataset") else RESULTS
     if not d.exists():
         raise Bad("Nie ma takiego folderu.")
     subprocess.Popen(["explorer", str(d)])
@@ -425,6 +466,10 @@ def set_config(body):
             raise Bad("Maks. krok: od 0.5 do 180")
     if "mode" in body:
         cfg["mode"] = robot(body["mode"])
+    if "lang" in body:
+        if not (isinstance(body["lang"], str) and re.fullmatch(r"[a-z]{2}", body["lang"]) and (body["lang"] == "pl" or (HERE / "lang" / f"{body['lang']}.json").exists())):
+            raise Bad("Nieznany język.")
+        cfg["lang"] = body["lang"]
     config.save(cfg)
 
 
@@ -599,9 +644,11 @@ class H(BaseHTTPRequestHandler):
                       "/api/arms": lambda: {r: arm_state(r, cfg) for r in ("leader", "follower")},
                       "/api/arm/diag": lambda: arm_diag(q.get("arm")),
                       "/api/config": lambda: {"config": cfg, "ports": ports()},
-                      "/api/scenarios": lambda: SCENARIOS, "/api/datasets": datasets, "/api/runs": runs, "/api/results": results}
+                      "/api/scenarios": lambda: (tasks.load(), {"tasks": SCENARIOS, "broken": tasks.BROKEN, "dir": str(tasks.TASKS_DIR)})[1], "/api/datasets": datasets, "/api/runs": runs, "/api/results": results}
             if u.path in routes:
                 return self.send(200, routes[u.path]())
+            if re.fullmatch(r"/lang/[a-z]{2}\.json", u.path) and (HERE / u.path.lstrip("/")).is_file():
+                return self.send(200, (HERE / u.path.lstrip("/")).read_bytes(), "application/json; charset=utf-8")
             if u.path == "/api/render":  # the real SO-101 model in a pose, as a JPEG (panel/render.py)
                 import render
                 try:
@@ -651,6 +698,8 @@ class H(BaseHTTPRequestHandler):
                 set_config(body)
             elif self.path == "/api/setup":
                 setup_arm(body)
+            elif self.path == "/api/task/create":
+                create_task(body)
             elif self.path == "/api/arm":
                 arm_write(body)
             else:

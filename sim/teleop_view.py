@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageTk
 
 import config
+from i18n import tr
 from env import LOOKS, NEW_LOOK, PickPlaceEnv
 from leader_io import Leader
 from scenarios import DEFAULT, SCENARIOS
@@ -55,7 +56,7 @@ def main():
         env = RealEnv(cfg)
         try:
             env.reset(arm_action=leader.read())  # walk the follower to the leader's pose before mirroring it
-            with RealViewer(env, title="Ćwiczenie: lider -> follower", help="Follower naśladuje lidera. Zamknij okno, aby zakończyć.") as v:
+            with RealViewer(env, title=tr("Practice: leader -> follower"), help=tr("The follower mirrors the leader. Close the window to stop.")) as v:
                 while v.is_running() and not args.check:
                     t = time.perf_counter()
                     env.step(leader.read())
