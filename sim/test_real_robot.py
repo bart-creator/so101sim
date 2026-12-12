@@ -47,7 +47,9 @@ real_robot.SO101Follower = FakeFollower
 leader_io.Leader = FakeLeader
 
 # 1) the follower walks to a target in capped steps, images come out at the dataset size
-env = real_robot.RealEnv("FAKE")
+import config  # noqa: E402
+
+env = real_robot.RealEnv(config.DEFAULTS)
 obs = env.reset(arm_action=FakeLeader().read())
 assert np.abs(obs["state"] - FakeLeader().read()).max() < 2, obs["state"]
 assert obs["images"]["front"].shape == (240, 320, 3)

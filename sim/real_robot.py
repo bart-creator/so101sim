@@ -14,19 +14,19 @@ from PIL import Image, ImageTk
 
 from env import CAM_H, CAM_W, JOINTS
 
-MAX_STEP = 10.0  # deg (gripper: % of range) per 30 Hz step: a jumping policy or leader cannot slam the follower
-
-
 class RealEnv:
-    def __init__(self, port, id="follower", cam_front=0, cam_wrist=1):
-        # shortcut: fixed 640x480 @ 30 fps (nearly every USB webcam has it), make it a config.json field if a camera lacks it
-        cams = {n: OpenCVCameraConfig(index_or_path=i, fps=30, width=640, height=480) for n, i in (("front", cam_front), ("wrist", cam_wrist))}
-        self.robot = SO101Follower(SO101FollowerConfig(port=port, id=id, max_relative_target=MAX_STEP, cameras=cams))
+    def __init__(self, cfg):
+        """cfg: config.load() — ports, ids, cameras, the max step per tick (a jumping policy cannot slam the arm), PID."""
+        cams = {n: OpenCVCameraConfig(index_or_path=cfg["cam_" + n], fps=cfg["cam_fps"], width=cfg["cam_width"], height=cfg["cam_height"])
+                for n in ("front", "wrist")}
+        self.robot = SO101Follower(SO101FollowerConfig(
+            port=cfg["follower_port"], id=cfg["follower_id"], max_relative_target=cfg["max_step"], cameras=cams,
+            position_p_coefficient=cfg["follower_p"], position_i_coefficient=cfg["follower_i"], position_d_coefficient=cfg["follower_d"]))
         self.robot.connect()  # uses the saved calibration (asks for one in the console if there is none)
         self.scenario, self._obs = "real", None
 
     def reset(self, seed=None, arm_action=None):
-        """The operator rearranges the table; here the arm only walks to arm_action (capped per step by MAX_STEP)."""
+        """The operator rearranges the table; here the arm only walks to arm_action (capped per step by max_step from config)."""
         if arm_action is not None:
             for _ in range(90):  # <= 3 s; a gripper closed on an object may never get there
                 if np.abs(self.state() - arm_action).max() < 2:

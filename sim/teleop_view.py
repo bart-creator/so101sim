@@ -52,7 +52,7 @@ def main():
     leader = Leader(args.port, cfg["leader_id"])
     if args.robot == "real":
         from real_robot import RealEnv, RealViewer
-        env = RealEnv(cfg["follower_port"], cfg["follower_id"], cfg["cam_front"], cfg["cam_wrist"])
+        env = RealEnv(cfg)
         try:
             env.reset(arm_action=leader.read())  # walk the follower to the leader's pose before mirroring it
             with RealViewer(env, title="Ćwiczenie: lider -> follower", help="Follower naśladuje lidera. Zamknij okno, aby zakończyć.") as v:

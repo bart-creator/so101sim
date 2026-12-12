@@ -122,6 +122,19 @@
   .modeseg button b { display:block; font-size:15px; } .modeseg button span { font-size:12.5px; color:var(--mute); } .modeseg button.on { border-color:var(--accent); background:var(--accent-soft); }
   .camprev { width:100%; aspect-ratio:4/3; border-radius:10px; border:1px solid var(--line); background:#f1f3fa; display:block; margin-top:8px; object-fit:cover; }
   .stepsl { margin:8px 0 0; padding-left:20px; font-size:14px; } .stepsl li { margin:6px 0; } .stepsl b { color:var(--ink); }
+  .modes { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-bottom:16px; }
+  .modes button { text-align:left; background:#fff; border:1.5px solid var(--line); border-radius:16px; padding:16px 18px; font:inherit; cursor:pointer; color:var(--ink); box-shadow:var(--shadow); transition:.15s; }
+  .modes button:hover { border-color:#c9c5f3; transform:translateY(-1px); } .modes button.on { border-color:var(--accent); background:linear-gradient(180deg,#f7f6ff,#fff); }
+  .modes .ic { font-size:22px; } .modes b { display:block; font-size:15.5px; margin:4px 0 2px; } .modes span { font-size:13px; color:var(--mute); }
+  .armcard .dh { margin:0; } .armcard .dh h2 { font-size:16px; }
+  svg.arm3d { width:100%; height:auto; display:block; background:radial-gradient(circle at 50% 30%,#fbfbff,#eef0f8); border-radius:14px; border:1px solid var(--line); margin-top:10px; cursor:grab; touch-action:none; }
+  svg.arm3d:active { cursor:grabbing; }
+  .jv { display:grid; grid-template-columns:repeat(3,1fr); gap:6px 12px; margin-top:12px; font-size:12.5px; color:var(--mute); } .jv b { display:block; color:var(--ink); font-size:15px; font-variant-numeric:tabular-nums; }
+  table.diag { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; margin-top:10px; } table.diag th { text-align:left; color:var(--mute); font-weight:600; font-size:12px; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  table.diag td { padding:7px 8px; border-bottom:1px solid #f0f1f6; white-space:nowrap; } table.diag td.bad { color:var(--bad); font-weight:700; } table.diag tr.off td { color:#b4b9c8; }
+  .tune { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:0 12px; } .tune label input { margin-top:5px; }
+  .sl { display:grid; grid-template-columns:120px 1fr 52px; gap:10px; align-items:center; font-size:13px; color:var(--mute); margin-top:6px; } .sl input { margin:0; } .sl b { color:var(--ink); text-align:right; font-variant-numeric:tabular-nums; }
+  @media (max-width:860px) { #armsLayout { grid-template-columns:1fr !important; } }
   #logdock { position:fixed; left:0; right:0; bottom:0; z-index:6; background:#0f121a; color:#d7dbe7; border-top:1px solid #272c3a; display:none; }
   #logdock .top { padding:10px 0; display:flex; align-items:center; gap:14px; font-size:13px; }
   #logdock .top .tt { margin-right:auto; font-weight:600; display:flex; align-items:center; gap:10px; } #logdock .mini { width:auto; margin:0; padding:6px 14px; font-size:13px; transform:none; }
@@ -134,7 +147,7 @@
 <header><div class="wrap bar">
   <div class="brand"><div class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l5-8 5 3 4-8"/><circle cx="5" cy="19" r="1.5" fill="#fff"/><circle cx="19" cy="6" r="1.5" fill="#fff"/></svg></div>SO-101</div>
   <nav>
-    <button data-t="home" class="on">Przegląd</button><button data-t="data"><i>1</i>Dane</button>
+    <button data-t="home" class="on">Start</button><button data-t="arms">Ramiona</button><button data-t="data"><i>1</i>Dane</button>
     <button data-t="train"><i>2</i>Trening</button><button data-t="test"><i>3</i>Test</button><button data-t="setup">⚙ Konfiguracja</button>
   </nav>
   <div class="chips">
@@ -145,19 +158,44 @@
 <main class="wrap">
   <!-- PRZEGLĄD -->
   <section class="tab on" id="t-home">
-    <h1>Uczenie robota SO-101</h1><p class="lead" id="homeLead">Trzy kroki: nagrywasz demonstracje leaderem, trenujesz na nich model, a potem sprawdzasz, jak model radzi sobie sam.</p>
+    <h1>SO-101</h1><p class="lead" id="homeLead"></p>
+    <div class="modes" id="modes"></div>
     <div class="next" id="next"></div>
-    <div class="grid g3" id="steps"></div>
-    <div class="grid g2" style="margin-top:16px">
-      <div class="card"><h2>Ramię leader</h2><p class="sub" id="leaderDetail">Sprawdzam połączenie…</p><div class="joints" id="joints"></div>
-        <div class="hint">Poruszaj leaderem. Paski powinny się ruszać. Jeśli stoją, sprawdź kabel USB i zasilanie serw.</div>
-        <div id="followerBox" style="display:none"><h2 style="margin-top:18px">Ramię follower</h2><p class="sub" id="followerDetail"></p><div class="joints" id="fjoints"></div></div></div>
-      <div class="card"><h2>Jak to działa</h2><p class="sub">Krótka ściąga.</p>
-        <div style="display:grid;gap:12px;margin-top:12px;font-size:14px">
-          <div><b>Tryb.</b> <span class="muted"><b>1 ramię</b>: sam leader steruje ramieniem w symulatorze. <b>2 ramiona</b>: leader steruje prawdziwym followerem, nagrywają dwie kamery USB. Przełączasz w zakładce Dane lub Konfiguracja.</span></div>
-          <div><b>1 · Dane.</b> <span class="muted">Sterujesz ramieniem (symulowanym lub prawdziwym) leaderem. Zapisują się tylko udane próby. Im więcej i im równiej, tym lepiej (cel: 50+).</span></div>
-          <div><b>2 · Trening.</b> <span class="muted">Model ACT uczy się naśladować Twoje ruchy na podstawie obrazu z dwóch kamer. Trwa godziny.</span></div>
-          <div><b>3 · Test.</b> <span class="muted">Model sam steruje ramieniem na losowych scenach. Wynik to procent udanych prób.</span></div></div></div>
+    <div class="grid g2 armsgrid">
+      <div class="card armcard" id="acLeader"></div>
+      <div class="card armcard" id="acFollower"></div>
+    </div>
+    <div class="grid g3" id="steps" style="margin-top:16px"></div>
+  </section>
+
+  <!-- RAMIONA -->
+  <section class="tab" id="t-arms">
+    <h1>Ramiona</h1><p class="lead">Podgląd na żywo, diagnostyka silników, strojenie, kalibracja i ręczne sterowanie. Wszystko, co da się zrobić z ramieniem, w jednym miejscu.</p>
+    <div class="seg" id="armPick" style="margin-bottom:14px"><button data-a="leader" class="on">Leader</button><button data-a="follower">Follower</button></div>
+    <div class="grid" style="grid-template-columns:minmax(300px,420px) 1fr;align-items:start" id="armsLayout">
+      <div class="grid">
+        <div class="card"><div class="dh"><h2 id="aTitle">Leader</h2><span class="pill" id="aPill"></span></div><p class="sub" id="aDetail"></p>
+          <svg class="arm3d big" id="aModel" viewBox="0 0 400 320"></svg><div class="small muted" style="text-align:center">Przeciągnij myszą, żeby obrócić widok.</div></div>
+        <div class="card"><h2>Sterowanie ręczne</h2><p class="sub">Suwak ustawia staw; ramię dojeżdża powoli (ok. 60°/s). Działa po włączeniu momentu. Na leaderze też, ale zwykle trzyma się go ręką.</p>
+          <div id="aSliders"></div>
+          <div class="btnrow"><button class="btn small" onclick="armMove(zeroPose())">Pozycja zero</button><button class="btn ghost small" onclick="armSet('torque',1)">Włącz moment</button><button class="btn warnbtn small" onclick="armSet('torque',0)">Rozluźnij (wyłącz moment)</button></div>
+          <div class="hint">Po wyłączeniu momentu ramię opada: <b>przytrzymaj je</b>.</div></div>
+        <div class="card"><h2>Eksperyment: leader → follower</h2><p class="sub">Follower naśladuje leadera na żywo, bez nagrywania. Okno pokazuje obraz z kamer.</p>
+          <button class="btn ghost" onclick="start('teleop', {robot: 'real'})" id="bMirror">Uruchom lustro</button></div>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="dh"><h2>Diagnostyka silników</h2><span class="small muted" id="dTime"></span></div>
+          <div style="overflow-x:auto"><table class="diag" id="dTable"></table></div>
+          <div class="small muted" style="margin-top:8px">Odświeża się co sekundę, gdy ta zakładka jest otwarta. Czerwone: temperatura &gt; 55 °C, napięcie poza 4.5–13 V, błąd zgłoszony przez serwo.</div></div>
+        <div class="card"><h2>Strojenie</h2><p class="sub">Zapis do wszystkich 6 silników tego ramienia. P/I/D followera zapisuje się też w konfiguracji, bo LeRobot ustawia je przy każdym połączeniu.</p>
+          <div class="tune">
+            <label>P (sztywność)<input id="tP" type="number" min="0" max="254"></label><label>I<input id="tI" type="number" min="0" max="254"></label><label>D (tłumienie)<input id="tD" type="number" min="0" max="254"></label>
+            <label>Przyspieszenie (0 = max)<input id="tAcc" type="number" min="0" max="254"></label><label>Limit momentu %<input id="tTl" type="number" min="0" max="100" step="1"></label></div>
+          <button class="btn small" onclick="applyTune()">Zastosuj</button></div>
+        <div class="card"><h2>Kalibracja i numery silników</h2><p class="sub">Otwiera okno konsoli z instrukcjami. Do jego zamknięcia panel nie używa portów.</p>
+          <ol class="stepsl"><li><b>Nowe, złożone ramię:</b> nadaj numery silnikom (raz). <button class="btn ghost small" onclick="setupArm('setup_motors', ARM)">Ustaw numery silników</button></li>
+            <li><b>Kalibracja</b> (raz, i po każdej przebudowie): środek zakresu, potem każdy staw w pełnym zakresie. <button class="btn ghost small" onclick="setupArm('calibrate', ARM)">Kalibruj</button></li></ol></div>
+      </div>
     </div>
   </section>
 
@@ -219,16 +257,17 @@
         <div class="row"><div><label>Leader: port</label><select id="cfLeaderPort"></select></div><div><label>Leader: nazwa (id kalibracji)</label><input id="cfLeaderId"></div></div>
         <div id="cfFollowerRow"><div class="row"><div><label>Follower: port</label><select id="cfFollowerPort"></select></div><div><label>Follower: nazwa (id kalibracji)</label><input id="cfFollowerId"></div></div></div>
         <div class="btnrow" style="margin-top:14px"><button class="btn small" id="bCfSave">Zapisz</button><button class="btn ghost small" id="bCfRefresh">Odśwież listę portów</button></div></div>
-      <div class="card"><h2>Kalibracja i silniki</h2><p class="sub">Otwiera osobne okno konsoli. Postępuj według instrukcji w nim (Enter, ruch każdym stawem w pełnym zakresie).</p>
-        <ol class="stepsl">
-          <li><b>Nowe ramię?</b> Najpierw nadaj numery silnikom (raz, po złożeniu): <div class="btnrow"><button class="btn ghost small" onclick="setupArm('setup_motors','leader')">Silniki: leader</button><button class="btn ghost small fonly" onclick="setupArm('setup_motors','follower')">Silniki: follower</button></div></li>
-          <li><b>Kalibracja</b> (raz na ramię, po każdej przebudowie): <div class="btnrow"><button class="btn ghost small" onclick="setupArm('calibrate','leader')">Kalibruj leadera</button><button class="btn ghost small fonly" onclick="setupArm('calibrate','follower')">Kalibruj followera</button></div></li>
-          <li><b>Sprawdź</b>: na Przeglądzie paski stawów ruszają się razem z ramieniem.</li></ol></div>
       <div class="card fonlycard"><h2>Kamery (tryb 2 ramion)</h2><p class="sub">Numer kamery w systemie. Kliknij „Podgląd”, żeby zobaczyć, która jest która. Przednia patrzy na stół z przodu, nadgarstkowa jest na chwytaku.</p>
         <div class="row"><div><label>Kamera przednia (front)</label><input id="cfCamFront" type="number" min="0" max="20"><button class="btn ghost small" onclick="camPrev('front')">Podgląd</button><img class="camprev" id="cpfront" alt=""></div>
           <div><label>Kamera nadgarstkowa (wrist)</label><input id="cfCamWrist" type="number" min="0" max="20"><button class="btn ghost small" onclick="camPrev('wrist')">Podgląd</button><img class="camprev" id="cpwrist" alt=""></div></div>
+        <div class="row"><div><label>Szerokość</label><input id="cfCamW" type="number"></div><div><label>Wysokość</label><input id="cfCamH" type="number"></div><div><label>Klatki/s</label><input id="cfCamFps" type="number"></div></div>
+        <div class="small muted" style="margin-top:6px">Tak kamery nagrywają; do datasetu obraz trafia zmniejszony do 320×240, jak w symulatorze.</div>
         <button class="btn small" onclick="$('#bCfSave').click()">Zapisz</button></div>
-      <div class="card fonlycard"><h2>Bezpieczeństwo followera</h2><p class="sub">Follower przy każdym kroku rusza się najwyżej o 10° (ochrona przed skokami modelu). Po zakończeniu zadania silniki są wyłączane: <b>przytrzymaj ramię</b>, bo opadnie. Trzymaj rękę przy zasilaczu przy pierwszych testach modelu.</p></div>
+      <div class="card fonlycard"><h2>Follower: bezpieczeństwo i silniki</h2>
+        <div class="row"><div><label>Maks. ruch na krok (1/30 s), °</label><input id="cfMaxStep" type="number" step="0.5"></div></div>
+        <div class="row"><div><label>P</label><input id="cfP" type="number"></div><div><label>I</label><input id="cfI" type="number"></div><div><label>D</label><input id="cfD" type="number"></div></div>
+        <p class="sub" style="margin-top:10px">Maks. ruch chroni przed gwałtownym skokiem modelu (10° = 300°/s). P/I/D wpisuje LeRobot do serw przy każdym połączeniu. Po zakończeniu zadania silniki są wyłączane: <b>przytrzymaj ramię</b>.</p>
+        <button class="btn small" onclick="$('#bCfSave').click()">Zapisz</button></div>
     </div>
   </section>
 </main>
@@ -249,7 +288,7 @@ const S = {datasets:[], runs:[], results:[], scenarios:{}, cfg:null, ports:[]}; 
 
 const fmt = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
 function toast(msg, cls) { const t = document.createElement('div'); t.className = 'toast ' + (cls || ''); t.textContent = msg; $('#toast').append(t); setTimeout(() => t.remove(), 6000); }
-function go(t) { tab = t; $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('.tab').forEach(x => x.classList.toggle('on', x.id === 't-' + t)); window.scrollTo(0, 0); }
+function go(t) { tab = t; $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('.tab').forEach(x => x.classList.toggle('on', x.id === 't-' + t)); window.scrollTo(0, 0); if (t === 'arms') setTimeout(() => diagPoll(true)); }
 $$('nav button').forEach(b => b.onclick = () => go(b.dataset.t));
 const busy = () => job.state === 'running';
 
@@ -265,12 +304,15 @@ const MODES = {sim: ['1 ramię · symulator', 'Leader steruje ramieniem w symula
 function renderMode() {
   ['#modeSeg', '#modeSeg2'].forEach(id => setHtml($(id), Object.entries(MODES).map(([k, [t, d]]) => `<button class="${MODE === k ? 'on' : ''}" onclick="setRobotMode('${k}')"><b>${t}</b><span>${d}</span></button>`).join('')));
   const real = MODE === 'real';
-  $$('.fonly').forEach(b => b.style.display = real ? '' : 'none'); $$('.fonlycard').forEach(b => b.style.display = real ? '' : 'none'); $('#cfFollowerRow').style.display = real ? '' : 'none';
+  $$('.fonly').forEach(b => b.style.display = real ? '' : 'none'); $$('.fonlycard').forEach(b => b.style.display = real ? '' : 'none'); $('#cfFollowerRow').style.display = real ? '' : 'none'; sig.armsHome = null;
   $('#recHint').innerHTML = real ? 'Otworzy się okno z kamerami. Ustaw scenę na stole · <kbd>SPACJA</kbd> start · <kbd>S</kbd> udane, zapisz · <kbd>D</kbd> odrzuć. Zamknięcie okna zapisuje dane.'
     : 'Otworzy się okno symulacji. <kbd>SPACJA</kbd> start · <kbd>D</kbd> odrzuć · <kbd>R</kbd> nowa scena. Zamknięcie okna zapisuje dane.';
   $('#bTeleop').textContent = real ? 'Steruj followerem (bez nagrywania)' : 'Otwórz symulację';
-  $('#homeLead').textContent = real ? 'Tryb 2 ramion: leader steruje prawdziwym followerem. Nagrywasz demonstracje, trenujesz model i testujesz go na prawdziwym ramieniu.'
-    : 'Tryb 1 ramienia: leader steruje ramieniem w symulatorze. Nagrywasz demonstracje, trenujesz model i sprawdzasz, jak radzi sobie sam.';
+  $('#homeLead').textContent = 'Wybierz, co chcesz robić. Poniżej oba ramiona na żywo, a pod nimi trzy kroki nauki: dane, trening, test.';
+  setHtml($('#modes'), [['sim', '🖥️', 'Nauka w symulatorze', 'Tylko leader. Ramię w MuJoCo, sukces liczony automatycznie.'],
+    ['real', '🦾', 'Nauka na prawdziwym robocie', 'Leader + follower i 2 kamery USB. Model uczy się na prawdziwych danych.'],
+    ['exp', '🧪', 'Eksperyment i diagnostyka', 'Lustro leader → follower, ręczne sterowanie, silniki, strojenie.']].map(([k, ic, t, d]) =>
+    `<button class="${k === MODE ? 'on' : ''}" onclick="${k === 'exp' ? "go('arms')" : `setRobotMode('${k}').then(() => go('data'))`}"><span class="ic">${ic}</span><b>${t}</b><span>${d}</span></button>`).join(''));
   $('#cMode').innerHTML = `<i class="dot ok"></i><b>${real ? '2 ramiona' : '1 ramię'}</b>`;
 }
 async function setRobotMode(m) { const r = await post('/api/config', {mode: m}); if (r.error) return toast(r.error, 'bad'); MODE = m; renderMode(); sig.d = null; renderDatasets(); poll(); }
@@ -279,11 +321,13 @@ async function loadCfg() {
   const po = cur => { const l = S.ports.map(p => [p.device, `${p.device} · ${p.desc}`]); if (!l.some(p => p[0] === cur)) l.unshift([cur, `${cur} (nie podłączony)`]); return l; };
   opts($('#cfLeaderPort'), po(c.config.leader_port)); $('#cfLeaderPort').value = c.config.leader_port;
   opts($('#cfFollowerPort'), po(c.config.follower_port)); $('#cfFollowerPort').value = c.config.follower_port;
+  [['#cfCamW', 'cam_width'], ['#cfCamH', 'cam_height'], ['#cfCamFps', 'cam_fps'], ['#cfMaxStep', 'max_step'], ['#cfP', 'follower_p'], ['#cfI', 'follower_i'], ['#cfD', 'follower_d']].forEach(([id, k]) => $(id).value = c.config[k]);
   $('#cfLeaderId').value = c.config.leader_id; $('#cfFollowerId').value = c.config.follower_id; $('#cfCamFront').value = c.config.cam_front; $('#cfCamWrist').value = c.config.cam_wrist;
   renderMode();
 }
 $('#bCfSave').onclick = async () => {
-  const b = {leader_port: $('#cfLeaderPort').value, leader_id: $('#cfLeaderId').value.trim(), follower_port: $('#cfFollowerPort').value, follower_id: $('#cfFollowerId').value.trim(), cam_front: $('#cfCamFront').value, cam_wrist: $('#cfCamWrist').value};
+  const b = {leader_port: $('#cfLeaderPort').value, leader_id: $('#cfLeaderId').value.trim(), follower_port: $('#cfFollowerPort').value, follower_id: $('#cfFollowerId').value.trim(), cam_front: $('#cfCamFront').value, cam_wrist: $('#cfCamWrist').value,
+    cam_width: $('#cfCamW').value, cam_height: $('#cfCamH').value, cam_fps: $('#cfCamFps').value, max_step: $('#cfMaxStep').value, follower_p: $('#cfP').value, follower_i: $('#cfI').value, follower_d: $('#cfD').value};
   if (b.leader_port === b.follower_port && MODE === 'real') return toast('Leader i follower muszą być na różnych portach.', 'bad');
   const r = await post('/api/config', b); toast(r.error || 'Zapisano konfigurację', r.error ? 'bad' : 'ok'); loadCfg(); poll();
 };
@@ -309,13 +353,7 @@ function setLog(open) { const d = $('#logdock'); d.classList.toggle('open', open
 const eta = (p, el) => p && p.done > 20 && el ? fmt(el * (p.total - p.done) / p.done) : null;
 
 function renderStatus(s) {
-  const armChip = (el, title, A) => { el.innerHTML = `<i class="dot ${{ok:'ok', busy:'busy', missing:'bad', error:'bad'}[A.state]}"></i>${title} <b>${{ok:'aktywny', busy:'w użyciu', missing:'brak połączenia', error:'błąd'}[A.state]}</b>`; };
-  const joints = (el, A) => { const pos = A.pos || []; el.innerHTML = JOINTS.map((n, i) => { const v = pos[i], pct = v == null ? 0 : Math.round(v / 4095 * 100);
-    return `<div class="joint"><span>${n}</span><div class="track"><div class="fill" style="width:${pct}%;${v == null ? 'background:#d0d4de' : ''}"></div></div><b>${v == null ? '–' : pct + '%'}</b></div>`; }).join(''); };
   S.status = s; if (s.mode && s.mode !== MODE) { MODE = s.mode; renderMode(); sig.d = null; renderDatasets(); }
-  armChip($('#cLeader'), 'Leader', s.leader); $('#leaderDetail').textContent = s.leader.detail; joints($('#joints'), s.leader);
-  const F = s.follower; $('#cFollower').style.display = F ? '' : 'none'; $('#followerBox').style.display = F ? '' : 'none';
-  if (F) { armChip($('#cFollower'), 'Follower', F); $('#followerDetail').textContent = F.detail; joints($('#fjoints'), F); }
   const g = s.gpu;
   $('#cGpu').innerHTML = g ? `<i class="dot ok"></i>${g.name.replace('NVIDIA GeForce ', '')} <b>${(g.mem_used / 1024).toFixed(1)}/${(g.mem_total / 1024).toFixed(0)} GB</b> · ${g.util}%` : '<i class="dot"></i>GPU niedostępne';
   job = s.job; V = s.v || 1; const p = job.progress; renderLive(s); renderEvalLive(s);
@@ -400,8 +438,10 @@ function renderHome() {
   const d = S.datasets.slice().sort((a, b) => b.episodes - a.episodes)[0], eps = d ? d.episodes : 0, act = S.runs.find(r => r.active), run = act || S.runs.filter(r => r.checkpoints.length).sort((a, b) => (b.mtime || 0) - (a.mtime || 0))[0], res = S.results[0], p = job.kind === 'train' ? job.progress : null;
   const dPill = !eps ? ['brak', ''] : eps >= 50 ? ['gotowe', 'ok'] : eps >= 30 ? ['wystarczy na próbę', 'warn'] : ['za mało', 'bad'];
   let n;  // the single most useful next step
-  const hw = S.status && (S.status.leader.state === 'missing' ? 'leader' : S.status.follower && S.status.follower.state === 'missing' ? 'follower' : null);
-  if (!busy() && hw && eps < 30) n = ['Najpierw sprzęt', `Nie widzę ramienia ${hw}. Podłącz je i wybierz port w Konfiguracji.`, 'Konfiguracja', 'setup'];
+  const A = S.arms || {}, miss = r => A[r] && A[r].state === 'missing', hw = miss('leader') ? 'leader' : MODE === 'real' && miss('follower') ? 'follower' : null;
+  const nocal = ['leader', MODE === 'real' ? 'follower' : null].find(r => r && A[r] && A[r].state === 'ok' && !A[r].calibrated);
+  if (!busy() && hw && eps < 30) n = ['Najpierw sprzęt', `Nie widzę ramienia ${hw}. Podłącz USB i zasilanie, potem wybierz port w Konfiguracji.`, 'Konfiguracja', 'setup'];
+  else if (!busy() && nocal) n = ['Najpierw kalibracja', `Ramię ${nocal} odpowiada, ale nie jest skalibrowane.`, 'Kalibruj', 'arms'];
   else if (busy() && job.kind === 'train' && p) n = ['Trwa trening', `${Math.round(p.done / p.total * 100)}% gotowe${eta(p, job.elapsed) ? ', jeszcze ok. ' + eta(p, job.elapsed) : ''}`, 'Zobacz przebieg', 'train'];
   else if (busy()) n = [`${KIND[job.kind]} trwa`, 'Pracuj w oknie symulacji albo poczekaj na koniec.', 'Zobacz log', null];
   else if (eps < 30) n = ['Następny krok', eps ? `Masz ${eps} epizodów. Nagraj jeszcze ${50 - eps} (cel: 50).` : 'Nagraj pierwsze demonstracje (cel: 50).', 'Nagrywaj', 'data'];
@@ -648,6 +688,90 @@ async function refresh() {
   if (!same('r', S.results)) renderResults();
   renderRuns(); renderHome();
 }
+// ---- arms: live 3D pose (forward kinematics from the MuJoCo model, done by the server), diagnostics, tuning, manual moves
+let ARM = 'leader', armBusy = false; const VIEW = {yaw: -0.9, pitch: 0.42};
+const JN = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll', 'gripper'], ARMCOL = {leader: '#4f46e5', follower: '#0f9d58'};
+function drawArm(svg, pts, color) {
+  const W = 400, H = 320, cy = Math.cos(VIEW.yaw), sy = Math.sin(VIEW.yaw), cp = Math.cos(VIEW.pitch), sp = Math.sin(VIEW.pitch), k = 620;
+  const P = ([x, y, z]) => { const X = x * cy - y * sy, Y = x * sy + y * cy; return [W / 2 + X * k, H * .78 - (z * cp - Y * sp) * k, Y * cp + z * sp]; };
+  const grid = []; for (let i = -2; i <= 4; i++) { const a = P([i * .1, -.25, 0]), b = P([i * .1, .25, 0]); grid.push(`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`); }
+  for (let j = -2; j <= 2; j++) { const a = P([-.2, j * .125, 0]), b = P([.4, j * .125, 0]); grid.push(`M${a[0]} ${a[1]}L${b[0]} ${b[1]}`); }
+  let body = '';
+  if (pts) {
+    const q = pts.map(P), seg = (a, b, w, c) => `<line x1="${q[a][0]}" y1="${q[a][1]}" x2="${q[b][0]}" y2="${q[b][1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+    const base = P([0, 0, 0]), chain = [[0, 1, 22], [1, 2, 18], [2, 3, 16], [3, 4, 14], [4, 5, 12], [5, 6, 8], [8, 7, 6]];
+    body = `<ellipse cx="${base[0]}" cy="${base[1]}" rx="34" ry="${34 * Math.abs(sp) + 4}" fill="${color}" opacity=".18"/>`
+      + chain.map(([a, b, w]) => seg(a, b, w + 5, '#1d2233')).join('') + chain.map(([a, b, w]) => seg(a, b, w, color)).join('')
+      + [1, 2, 3, 4, 5].map(i => `<circle cx="${q[i][0]}" cy="${q[i][1]}" r="6" fill="#fff" stroke="#1d2233" stroke-width="2.5"/>`).join('');
+  }
+  svg.innerHTML = `<path d="${grid.join('')}" stroke="#d6d9e6" stroke-width="1"/>${body || `<text x="200" y="160" text-anchor="middle" fill="#8a91a3" font-size="14">brak danych o pozycji</text>`}`;
+}
+document.addEventListener('pointerdown', e => {  // drag any arm view to rotate all of them
+  const svg = e.target.closest && e.target.closest('svg.arm3d'); if (!svg) return;
+  const x0 = e.clientX, y0 = e.clientY, v0 = {...VIEW};
+  const mv = ev => { VIEW.yaw = v0.yaw + (ev.clientX - x0) / 150; VIEW.pitch = Math.max(.05, Math.min(1.45, v0.pitch + (ev.clientY - y0) / 200)); renderArms(); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+const ST = {ok: ['ok', 'połączone'], busy: ['warn', 'w użyciu'], missing: ['bad', 'brak połączenia'], error: ['bad', 'błąd']};
+const fdeg = (v, j) => v == null ? '–' : j === 'gripper' ? Math.round(v) + '%' : v.toFixed(1) + '°';
+function armCard(role) {
+  const A = (S.arms || {})[role] || {state: 'missing', detail: 'Sprawdzam…'}, st = ST[A.state] || ST.error, need = role === 'leader' || MODE === 'real';
+  const head = `<div class="dh"><h2>${role === 'leader' ? 'Leader' : 'Follower'}</h2><span class="pill ${need ? st[0] : ''}">${A.state === 'ok' && !A.calibrated ? 'nieskalibrowane' : st[1]}</span>
+    <button class="btn ghost small" style="margin:0 0 0 auto" onclick="pickArm('${role}');go('arms')">Diagnostyka →</button></div>
+    <p class="sub">${!need && A.state === 'missing' ? 'Tryb 1 ramienia: follower nie jest potrzebny, ramię w symulatorze naśladuje leadera.' : A.detail}</p>`;
+  return {head, A};
+}
+function renderArms() {
+  ['leader', 'follower'].forEach(role => {
+    const el = $(role === 'leader' ? '#acLeader' : '#acFollower'), {head, A} = armCard(role);
+    if (!el.querySelector('svg')) el.innerHTML = '<div class="hd"></div><svg class="arm3d" viewBox="0 0 400 320"></svg><div class="jv"></div>';
+    setHtml(el.querySelector('.hd'), head); drawArm(el.querySelector('svg'), A.points, ARMCOL[role]);
+    setHtml(el.querySelector('.jv'), JOINTS.map((n, i) => `<div>${n}<b>${fdeg((A.units || [])[i], JN[i])}</b></div>`).join(''));
+    const chip = $(role === 'leader' ? '#cLeader' : '#cFollower'), st = ST[A.state] || ST.error;
+    chip.style.display = role === 'leader' || MODE === 'real' ? '' : 'none';
+    chip.innerHTML = `<i class="dot ${{ok: 'ok', warn: 'busy', bad: 'bad'}[st[0]]}"></i>${role === 'leader' ? 'Leader' : 'Follower'} <b>${st[1]}</b>`;
+  });
+  const A = (S.arms || {})[ARM] || {}, st = ST[A.state] || ST.error;
+  $('#aTitle').textContent = ARM === 'leader' ? 'Leader' : 'Follower'; $('#aDetail').textContent = A.detail || ''; $('#aPill').className = 'pill ' + st[0]; $('#aPill').textContent = st[1];
+  drawArm($('#aModel'), A.points, ARMCOL[ARM]);
+  if ($('#aSliders').dataset.arm !== ARM) {  // build the sliders once per arm; they start at the arm's current pose
+    $('#aSliders').dataset.arm = ARM;
+    $('#aSliders').innerHTML = JOINTS.map((n, i) => { const g = JN[i] === 'gripper', v = (A.units || [])[i] || 0;
+      return `<div class="sl"><span>${n}</span><input type="range" data-j="${JN[i]}" min="${g ? 0 : -180}" max="${g ? 100 : 180}" step="1" value="${Math.round(v)}" oninput="this.nextElementSibling.textContent=this.value+'${g ? '%' : '°'}'" onchange="armMove({[this.dataset.j]: +this.value})"><b>${Math.round(v)}${g ? '%' : '°'}</b></div>`; }).join('');
+  }
+  $('#bMirror').disabled = busy();
+}
+function pickArm(a) { ARM = a; $$('#armPick button').forEach(b => b.classList.toggle('on', b.dataset.a === a)); renderArms(); diagPoll(true); }
+$$('#armPick button').forEach(b => b.onclick = () => pickArm(b.dataset.a));
+async function armPoll() {
+  if (armBusy || document.hidden || !['home', 'arms'].includes(tab)) return; armBusy = true;
+  try { S.arms = await get('/api/arms'); renderArms(); } catch (e) {} armBusy = false;
+}
+const zeroPose = () => Object.fromEntries(JN.map(j => [j, j === 'gripper' ? 20 : 0]));
+async function armMove(units) { const r = await post('/api/arm', {arm: ARM, move: units}); if (r.error) toast(r.error, 'bad'); }
+async function armSet(reg, val) { const r = await post('/api/arm', {arm: ARM, reg, val}); toast(r.error || (reg === 'torque' ? (val ? 'Moment włączony' : 'Moment wyłączony') : 'Zapisano'), r.error ? 'bad' : 'ok'); diagPoll(true); }
+async function applyTune() {
+  const v = {p: $('#tP').value, i: $('#tI').value, d: $('#tD').value, accel: $('#tAcc').value, torque_limit: Math.round(+$('#tTl').value * 10)};
+  for (const [reg, val] of Object.entries(v)) { if (val === '' || isNaN(val)) continue; const r = await post('/api/arm', {arm: ARM, reg, val}); if (r.error) return toast(r.error, 'bad'); }
+  if (ARM === 'follower') await post('/api/config', {follower_p: v.p, follower_i: v.i, follower_d: v.d});
+  toast('Zastosowano strojenie', 'ok'); diagPoll(true); loadCfg();
+}
+let diagT = 0;
+async function diagPoll(force) {
+  if (tab !== 'arms' || document.hidden || (!force && Date.now() - diagT < 900)) return; diagT = Date.now();
+  const r = await get('/api/arm/diag?arm=' + ARM).catch(() => ({error: 'brak odpowiedzi'})), tb = $('#dTable');
+  if (r.error) { setHtml(tb, `<tr><td class="muted">${r.error}</td></tr>`); return; }
+  $('#dTime').textContent = new Date().toLocaleTimeString();
+  const bad = (c, txt) => `<td class="${c ? 'bad' : ''}">${txt}</td>`;
+  setHtml(tb, '<tr><th>ID</th><th>Staw</th><th>Pozycja</th><th>Surowa</th><th>Temp.</th><th>Napięcie</th><th>Obciążenie</th><th>Prąd</th><th>Moment</th><th>P/I/D</th><th>Błędy</th></tr>'
+    + r.motors.map((m, i) => !m.ok ? `<tr class="off"><td>${m.id}</td><td>${JOINTS[i]}</td><td colspan="9">nie odpowiada: sprawdź kabel i numer silnika</td></tr>`
+      : `<tr><td>${m.id}</td><td>${JOINTS[i]}</td><td>${fdeg(m.units, m.joint)}</td><td>${m.raw}</td>${bad(m.temp > 55, m.temp + ' °C')}${bad(m.volt < 4.5 || m.volt > 13, m.volt.toFixed(1) + ' V')}${bad(Math.abs(m.load) > 80, m.load.toFixed(0) + '%')}<td>${m.current_ma} mA</td>
+        <td><button class="ck" style="padding:3px 10px" onclick="post('/api/arm',{arm:ARM,reg:'torque',val:${m.torque ? 0 : 1},id:${m.id}}).then(()=>diagPoll(true))">${m.torque ? 'wł.' : 'wył.'}</button></td><td>${m.p}/${m.i}/${m.d}</td>${bad(m.errors.length, m.errors.join(', ') || '–')}</tr>`).join(''));
+  const m = r.motors.find(x => x.ok); if (m && $('#tP').dataset.arm !== ARM && !document.activeElement.closest('.tune')) {
+    $('#tP').dataset.arm = ARM; $('#tP').value = m.p; $('#tI').value = m.i; $('#tD').value = m.d; $('#tAcc').value = m.accel; $('#tTl').value = m.torque_limit; }
+}
+setInterval(armPoll, 140); setInterval(diagPoll, 1000);
 loadCfg().then(poll); refresh(); setInterval(poll, 2000); setInterval(refresh, 3000);  // renderers only touch the DOM when data changed, so this is safe while a menu or field is focused
 </script>
 </body>

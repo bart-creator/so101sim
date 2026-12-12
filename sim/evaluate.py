@@ -87,7 +87,7 @@ def main():
     if real:
         from real_robot import RealEnv, RealViewer
         cfg = config.load()
-        env = RealEnv(cfg["follower_port"], cfg["follower_id"], cfg["cam_front"], cfg["cam_wrist"])
+        env = RealEnv(cfg)
         on_key = lambda k: keys.update({32: {"start": True}, ord("S"): {"ok": True}, ord("F"): {"fail": True}}.get(k, {}))
         viewer = RealViewer(env, on_key, "Test modelu na followerze", "SPACJA = start próby   S = udana   F = nieudana   (zamknij okno = koniec)")
     else:

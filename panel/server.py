@@ -22,6 +22,7 @@ PY = Path(sys.executable)  # the scripts run in the same environment as the pane
 SIM = ROOT / "sim"
 sys.path.insert(0, str(SIM))
 import config  # noqa: E402  (plain data modules)
+from arms import Arms  # noqa: E402
 from scenarios import DEFAULT, SCENARIOS  # noqa: E402
 DATASETS, OUTPUTS, RESULTS = ROOT / "datasets", ROOT / "outputs", ROOT / "results"
 PANEL_RUNS = ROOT / "panel_runs"  # per-run metadata + log; lerobot-train refuses an output dir that already exists
@@ -78,41 +79,119 @@ def gpu():
     return g
 
 
-_arm_lock = threading.Lock()
+ARMS = Arms()
+SETUP = {"proc": None}  # the calibration / motor-setup console: the panel keeps off the ports while it is open
 
 
 def arms_in_use():
-    return running() and (JOB["kind"] in ("record", "teleop") or (JOB["params"] or {}).get("robot") == "real")
+    busy = running() and (JOB["kind"] in ("record", "teleop") or (JOB["params"] or {}).get("robot") == "real")
+    return busy or (SETUP["proc"] is not None and SETUP["proc"].poll() is None)
 
 
-def arm(port):
-    """Is the physical arm on this port there and answering? (does not touch the port while a job uses the arms)"""
+def release_arms():
+    ARMS.close_all()
+
+
+# forward kinematics of the SO-101 model, to draw each arm's pose in the panel
+_fk = {"lock": threading.Lock()}
+
+
+def arm_points(units):
+    """3D points (m) of the arm skeleton for joint values in LeRobot units (deg, gripper 0..100); None for missing ones."""
+    import mujoco
+    import numpy as np
+    from env import ROBOT, action_to_ctrl
+    with _fk["lock"]:
+        if "m" not in _fk:
+            m = mujoco.MjModel.from_xml_path(str(ROBOT))
+            d = mujoco.MjData(m)
+            q = [m.joint(j).qposadr[0] for j in JOINTS_EN]
+            d.qpos[q] = action_to_ctrl(np.zeros(6))  # gripper closed: the moving jaw tip meets the fixed one
+            mujoco.mj_forward(m, d)
+            jaw = m.body("moving_jaw_so101_v1").id
+            off = d.xmat[jaw].reshape(3, 3).T @ (d.site("gripperframe").xpos - d.xpos[jaw])
+            _fk.update(m=m, d=d, q=q, jaw=jaw, off=off)
+        m, d = _fk["m"], _fk["d"]
+        d.qpos[_fk["q"]] = action_to_ctrl([0 if v is None else v for v in units])
+        mujoco.mj_forward(m, d)
+        pts = [d.xpos[m.body(b).id] for b in ("base", "shoulder", "upper_arm", "lower_arm", "wrist", "gripper")]
+        pts += [d.site("gripperframe").xpos, d.xpos[_fk["jaw"]] + d.xmat[_fk["jaw"]].reshape(3, 3) @ _fk["off"], d.xpos[_fk["jaw"]]]
+        return [[round(float(c), 4) for c in p] for p in pts]
+
+
+JOINTS_EN = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
+
+
+def arm_state(role, cfg=None, points=False):
+    """Live state of one physical arm: there / answering / calibrated, joint values and (points=True) its 3D pose."""
     from serial.tools import list_ports
+    cfg = cfg or config.load()
+    port = cfg[role + "_port"]
     if port not in [p.device for p in list_ports.comports()]:
-        return {"state": "missing", "detail": f"Port {port} nie jest widoczny. Podłącz USB i zasilanie albo wybierz port w zakładce Konfiguracja."}
+        return {"state": "missing", "detail": f"Port {port} nie jest widoczny. Podłącz USB i zasilanie albo wybierz port w Konfiguracji."}
     if arms_in_use():
-        return {"state": "busy", "detail": "Ramię jest używane przez bieżące zadanie."}
-    with _arm_lock:
-        try:
-            from scservo_sdk import PacketHandler, PortHandler
-            p = PortHandler(port)
-            if not (p.openPort() and p.setBaudRate(1000000)):
-                return {"state": "error", "detail": "Nie można otworzyć portu (zajęty przez inny program?)."}
-            try:
-                h, pos = PacketHandler(0), []
-                for i in range(1, 7):
-                    v, res, _ = h.read2ByteTxRx(p, i, 56)
-                    pos.append(v if res == 0 else None)
-            finally:
-                p.closePort()
-        except Exception as e:
-            if "PermissionError" in str(e) or "Odmowa" in str(e) or "Access" in str(e):
-                return {"state": "busy", "detail": "Port jest zajęty przez inny program (np. nagrywanie uruchomione w terminalu)."}
-            return {"state": "error", "detail": str(e)[:120]}
-    ok = sum(v is not None for v in pos)
-    if ok == 6:
-        return {"state": "ok", "detail": f"Połączone, {port}, wszystkie 6 serw odpowiada.", "pos": pos}
-    return {"state": "error", "detail": f"Odpowiada tylko {ok}/6 serw. Sprawdź zasilanie serw.", "pos": pos}
+        return {"state": "busy", "detail": "Ramię jest używane przez bieżące zadanie lub okno kalibracji."}
+    try:
+        v = ARMS.get(role, cfg).pose()
+    except Exception as e:
+        release_arms()
+        if "PermissionError" in str(e) or "Odmowa" in str(e) or "Access" in str(e) or "zajęty" in str(e):
+            return {"state": "busy", "detail": "Port jest zajęty przez inny program (np. skrypt uruchomiony w terminalu)."}
+        return {"state": "error", "detail": str(e)[:160]}
+    ok = sum(r is not None for r in v["raw"])
+    out = {**v, "pos": v["raw"]}
+    if ok < 6:
+        out.update(state="error", detail=f"Odpowiada {ok}/6 serw. Sprawdź zasilanie serw i kabel między nimi.")
+    elif not v["calibrated"]:
+        out.update(state="ok", detail=f"Połączone ({port}), ale nieskalibrowane. Kalibracja: zakładka Ramiona.")
+    else:
+        out.update(state="ok", detail=f"Połączone, {port}, wszystkie 6 serw odpowiada.")
+    if points and v["calibrated"] and ok == 6:
+        out["points"] = arm_points(v["units"])
+    return out
+
+
+def arm_write(body):
+    if arms_in_use():
+        raise Bad("Ramiona są używane przez bieżące zadanie.")
+    role = body.get("arm")
+    if role not in ("leader", "follower"):
+        raise Bad("Nieznane ramię.")
+    a = ARMS.get(role, config.load())
+    try:
+        if body.get("move") is not None:
+            mv = body["move"]
+            if not isinstance(mv, dict) or not all(k in JOINTS_EN and isinstance(v, (int, float)) for k, v in mv.items()):
+                raise Bad("Nieprawidłowa pozycja.")
+            a.move_to(mv)
+            return
+        reg, val = body.get("reg"), body.get("val")
+        lim = {"torque": (0, 1), "p": (0, 254), "i": (0, 254), "d": (0, 254), "accel": (0, 254), "torque_limit": (0, 1000)}
+        if reg not in lim:
+            raise Bad("Tego rejestru nie można zmieniać z panelu.")
+        val = num(val, *lim[reg], reg)
+        ids = [num(body["id"], 1, 6, "Silnik")] if body.get("id") else range(1, 7)
+        bad = a.write(reg, val, ids)
+        if bad:
+            raise Bad(f"Silniki {bad} nie przyjęły zapisu.")
+    except (ValueError, OSError) as e:
+        raise Bad(str(e))
+
+
+def arm_diag(role):
+    if role not in ("leader", "follower"):
+        raise Bad("Nieznane ramię.")
+    if arms_in_use():
+        raise Bad("Ramiona są używane przez bieżące zadanie.")
+    from serial.tools import list_ports
+    cfg = config.load()
+    if cfg[role + "_port"] not in [p.device for p in list_ports.comports()]:
+        raise Bad(f"Port {cfg[role + '_port']} nie jest widoczny. Podłącz USB i zasilanie albo wybierz port w Konfiguracji.")
+    try:
+        return {"motors": ARMS.get(role, cfg).diag()}
+    except OSError as e:
+        release_arms()
+        raise Bad(str(e))
 
 
 # ---------- jobs ----------
@@ -239,6 +318,7 @@ def start_job(kind, p):
         if running():
             raise Bad("Inne zadanie jeszcze trwa. Zatrzymaj je lub poczekaj.")
         cmd, params = build(kind, p)
+        release_arms()  # the job opens the ports itself
         LOGS.mkdir(exist_ok=True)
         log = LOGS / f"{datetime.datetime.now():%Y%m%d_%H%M%S}_{kind}.log"
         run_dir = PANEL_RUNS / params["run"] if kind == "train" else None
@@ -360,9 +440,18 @@ def set_config(body):
     for k in ("leader_id", "follower_id"):
         if k in body:
             cfg[k] = name(body[k], "nazwa ramienia")
-    for k in ("cam_front", "cam_wrist"):
+    for k, lo, hi, what in (("cam_front", 0, 20, "Numer kamery"), ("cam_wrist", 0, 20, "Numer kamery"), ("cam_width", 160, 3840, "Szerokość obrazu"),
+                            ("cam_height", 120, 2160, "Wysokość obrazu"), ("cam_fps", 5, 120, "Klatki/s"), ("follower_p", 0, 254, "P"),
+                            ("follower_i", 0, 254, "I"), ("follower_d", 0, 254, "D")):
         if k in body:
-            cfg[k] = num(body[k], 0, 20, "Numer kamery")
+            cfg[k] = num(body[k], lo, hi, what)
+    if "max_step" in body:
+        try:
+            cfg["max_step"] = float(body["max_step"])
+        except (TypeError, ValueError):
+            raise Bad("Maks. krok: podaj liczbę")
+        if not 0.5 <= cfg["max_step"] <= 180:
+            raise Bad("Maks. krok: od 0.5 do 180")
     if "mode" in body:
         cfg["mode"] = robot(body["mode"])
     config.save(cfg)
@@ -386,15 +475,17 @@ def setup_arm(body):
     cmd = [str(PY), "-m", f"lerobot.scripts.{script}", f"--{kind}.type={t}", f"--{kind}.port={cfg[which + '_port']}", f"--{kind}.id={cfg[which + '_id']}"]
     if sys.platform != "win32":  # no portable way to open a terminal: show the command to paste into one
         raise Bad("Uruchom w terminalu: " + " ".join(cmd))
-    # cmd /k keeps the window open after the script ends, so its last message can be read
-    subprocess.Popen(["cmd", "/k", subprocess.list2cmdline(cmd)], cwd=str(ROOT), env=ENV, creationflags=subprocess.CREATE_NEW_CONSOLE)
+    release_arms()
+    # cmd /k keeps the window open after the script ends, so its last message can be read; until it is closed the panel stays off the ports
+    SETUP["proc"] = subprocess.Popen(["cmd", "/k", subprocess.list2cmdline(cmd)], cwd=str(ROOT), env=ENV,
+                                     creationflags=subprocess.CREATE_NEW_CONSOLE)
 
 
 def camera_jpeg(i):
     """One frame from OpenCV camera i, to check which index is which camera."""
     import cv2
     i = num(i, 0, 20, "Numer kamery")
-    if arms_in_use():
+    if running() and (JOB["kind"] in ("record", "teleop") or (JOB["params"] or {}).get("robot") == "real"):
         raise Bad("Kamery są używane przez bieżące zadanie.")
     cap = cv2.VideoCapture(i, cv2.CAP_DSHOW) if sys.platform == "win32" else cv2.VideoCapture(i)
     try:
@@ -533,8 +624,9 @@ class H(BaseHTTPRequestHandler):
             if u.path in ("/", "/index.html"):
                 return self.send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
             cfg = config.load()
-            routes = {"/api/status": lambda: {"v": 4, "leader": arm(cfg["leader_port"]), "gpu": gpu(), "job": job_info(), "mode": cfg["mode"],
-                                              "follower": arm(cfg["follower_port"]) if cfg["mode"] == "real" else None},
+            routes = {"/api/status": lambda: {"v": 5, "gpu": gpu(), "job": job_info(), "mode": cfg["mode"]},
+                      "/api/arms": lambda: {r: arm_state(r, cfg, points=True) for r in ("leader", "follower")},
+                      "/api/arm/diag": lambda: arm_diag(q.get("arm")),
                       "/api/config": lambda: {"config": cfg, "ports": ports()},
                       "/api/scenarios": lambda: SCENARIOS, "/api/datasets": datasets, "/api/runs": runs, "/api/results": results}
             if u.path in routes:
@@ -578,6 +670,8 @@ class H(BaseHTTPRequestHandler):
                 set_config(body)
             elif self.path == "/api/setup":
                 setup_arm(body)
+            elif self.path == "/api/arm":
+                arm_write(body)
             else:
                 return self.send(404, {"error": "not found"})
             self.send(200, {"ok": True})

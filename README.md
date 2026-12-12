@@ -10,6 +10,17 @@ Wszystko obsługujesz z jednego lokalnego panelu w przeglądarce.
 > (2 arms: leader + follower, two USB cameras), record successful demos as a LeRobot dataset, train an ACT policy and
 > evaluate it, in sim or on the real follower, all from a local web panel. Polish UI.
 
+## Co jest w panelu
+
+| Zakładka | Do czego |
+|---|---|
+| **Start** | Wybór trybu: *Nauka w symulatorze*, *Nauka na prawdziwym robocie*, *Eksperyment i diagnostyka*. Oba ramiona na żywo jako model 3D (przeciągnij, żeby obrócić) z wartościami stawów. Podpowiedź następnego kroku. |
+| **Ramiona** | Wszystko o jednym ramieniu: diagnostyka 6 silników (pozycja, temperatura, napięcie, obciążenie, prąd, błędy), moment wł./wył. per silnik, strojenie (P/I/D, przyspieszenie, limit momentu), sterowanie suwakami, pozycja zero, kalibracja, nadawanie numerów silnikom, lustro leader → follower. |
+| **1 · Dane** | Nagrywanie demonstracji, przegląd datasetów, podgląd klatek. |
+| **2 · Trening** | Trening ACT z wykresami straty, limitem GPU, zapisem punktu kontrolnego na żądanie. |
+| **3 · Test** | Test modelu: w symulatorze automatycznie, na followerze z oceną klawiszem. |
+| **⚙ Konfiguracja** | Porty, nazwy ramion, kamery (z podglądem), bezpieczeństwo i PID followera. |
+
 ## Dwa tryby
 
 | | **1 ramię · symulator** | **2 ramiona · leader + follower** |
@@ -55,13 +66,13 @@ Panel otworzy się w przeglądarce pod `http://127.0.0.1:8765`. Działa tylko lo
 
 1. **⚙ Konfiguracja.** Wybierz tryb (1 albo 2 ramiona) i porty USB z listy. Nie wiesz, który port jest który?
    Odłącz jedno ramię i kliknij „Odśwież listę portów”: zniknie jego port.
-2. **Silniki i kalibracja.** Nowe, dopiero złożone ramię najpierw potrzebuje „Silniki: …” (nadanie numerów
-   serwom), a potem „Kalibruj …”. Każda z tych operacji otwiera okno konsoli z instrukcjami. Kalibrację robisz raz
+2. **Ramiona → numery silników i kalibracja.** Nowe, dopiero złożone ramię najpierw potrzebuje „Ustaw numery
+   silników”, a potem „Kalibruj”. Każda z tych operacji otwiera okno konsoli z instrukcjami. Kalibrację robisz raz
    na ramię.
 3. **Kamery (tryb 2 ramion).** Wpisz numery kamer i kliknij „Podgląd”, żeby sprawdzić, która jest przednia, a
    która na nadgarstku.
-4. **Przegląd.** Poruszaj ramieniem. Paski stawów powinny się ruszać.
-5. **1 · Dane → 2 · Trening → 3 · Test.** Panel na Przeglądzie zawsze podpowiada następny krok.
+4. **Start.** Poruszaj ramieniem. Model 3D powinien się ruszać razem z nim.
+5. **1 · Dane → 2 · Trening → 3 · Test.** Ekran Start zawsze podpowiada następny krok.
 
 ### Klawisze
 
@@ -74,6 +85,23 @@ Panel otworzy się w przeglądarce pod `http://127.0.0.1:8765`. Działa tylko lo
 | Koniec i zapis | zamknij okno | zamknij okno |
 
 Podczas testu modelu na followerze: SPACJA zaczyna próbę, **S** oznacza ją jako udaną, **F** jako nieudaną.
+
+### Wszystkie ustawienia (`config.json`)
+
+Panel zapisuje je w `config.json` w katalogu repozytorium (plik nie trafia do gita, każdy ma swój). Można je też
+edytować ręcznie; brakujące pola biorą wartości domyślne z `sim/config.py`.
+
+| Pole | Domyślnie | Znaczenie |
+|---|---|---|
+| `mode` | `sim` | `sim` = 1 ramię (symulator), `real` = 2 ramiona |
+| `leader_port`, `follower_port` | `COM3`, `COM4` (Linux: `/dev/ttyACM0`, `/dev/ttyACM1`) | porty USB ramion |
+| `leader_id`, `follower_id` | `leader`, `follower` | nazwa pliku kalibracji LeRobot |
+| `cam_front`, `cam_wrist` | `0`, `1` | numery kamer OpenCV |
+| `cam_width`, `cam_height`, `cam_fps` | `640`, `480`, `30` | tryb pracy kamer (do datasetu trafia 320×240) |
+| `max_step` | `10` | maks. ruch followera na krok 1/30 s, w stopniach |
+| `follower_p`, `follower_i`, `follower_d` | `16`, `0`, `32` | PID serw followera, wpisywany przy połączeniu |
+
+Kalibracje ramion trzyma LeRobot w `~/.cache/huggingface/lerobot/calibration/`.
 
 ### Ile danych?
 
@@ -102,7 +130,7 @@ Porty, nazwy ramion i numery kamer skrypty biorą z `config.json` (zapisuje go p
 ## Struktura
 
 ```
-panel/          lokalny panel WWW (server.py, tylko biblioteka standardowa) + index.html
+panel/          lokalny panel WWW: server.py (biblioteka standardowa), index.html, arms.py (serwa: poza, diagnostyka, strojenie)
 sim/env.py      scena MuJoCo, kamery, scenariusze i warunki sukcesu
 sim/real_robot.py   prawdziwy follower + kamery USB z tym samym interfejsem co symulator
 sim/record.py   nagrywanie demonstracji (sim / real) do datasetu LeRobot
@@ -113,4 +141,19 @@ SO-ARM100/      model ramienia (submoduł git)
 ```
 
 Testy bez sprzętu: `python sim/env.py` (scenariusze symulatora), `python sim/test_real_robot.py`
-(nagrywanie w trybie 2 ramion na atrapach leadera i followera).
+(nagrywanie w trybie 2 ramion na atrapach leadera i followera), `python panel/arms.py` (przeliczanie jednostek serw).
+
+## Gdy coś nie działa
+
+| Objaw | Co zrobić |
+|---|---|
+| „Port … nie jest widoczny” | Podłącz USB i zasilanie serw. W Konfiguracji kliknij „Odśwież listę portów” i wybierz port. |
+| „Odpowiada 4/6 serw” | Sprawdź kabel między serwami i zasilacz. W Ramiona → Diagnostyka widać, który silnik milczy. |
+| „Nieskalibrowane” | Ramiona → Kalibruj. |
+| „Port zajęty” | Zamknij inne programy używające ramienia (np. skrypt w terminalu, okno kalibracji). |
+| Czerwona temperatura | Daj serwom ostygnąć; zmniejsz limit momentu lub P w Strojeniu. |
+| Kamera nie działa | Konfiguracja → Podgląd, sprawdź numer; zmień rozdzielczość, jeśli kamera nie ma 640×480. |
+
+## Licencja
+
+MIT, zobacz [LICENSE](LICENSE). Model ramienia w `SO-ARM100/` ma własną licencję (Apache-2.0, TheRobotStudio).

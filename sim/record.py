@@ -50,7 +50,7 @@ def main():
     leader = Leader(args.port, cfg["leader_id"])
     if real:
         from real_robot import RealEnv
-        env = RealEnv(cfg["follower_port"], cfg["follower_id"], cfg["cam_front"], cfg["cam_wrist"])
+        env = RealEnv(cfg)
     else:
         env = PickPlaceEnv(scenario=scenario, look=look)
     ds = open_dataset(root, robot_type="so101_follower" if real else "so101_sim")

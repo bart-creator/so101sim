@@ -11,6 +11,9 @@ DEFAULTS = {
     "leader_port": "COM3" if WIN else "/dev/ttyACM0", "leader_id": "leader",
     "follower_port": "COM4" if WIN else "/dev/ttyACM1", "follower_id": "follower",
     "cam_front": 0, "cam_wrist": 1,  # OpenCV camera indices of the real cameras
+    "cam_width": 640, "cam_height": 480, "cam_fps": 30,  # what the cameras capture (images are stored at 320x240)
+    "max_step": 10.0,  # follower safety: max move per 30 Hz step, deg (gripper: % of range)
+    "follower_p": 16, "follower_i": 0, "follower_d": 32,  # servo position PID written at connect (LeRobot defaults)
 }
 
 
