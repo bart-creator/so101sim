@@ -17,8 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sim"))
 from env import JOINTS, ROBOT, action_to_ctrl  # noqa: E402
 
 # printed-part colours per arm, so the two arms are told apart at a glance; servos keep the model's own black
-TINT = {"leader": (0.48, 0.47, 0.86, 1), "follower": (0.96, 0.76, 0.38, 1)}
-BG = (0.955, 0.958, 0.975)  # the panel's page colour: the picture blends into its card
+TINT = {"leader": (0.40, 0.49, 0.62, 1), "follower": (0.93, 0.70, 0.30, 1)}  # steel blue / amber
+BG = (0.922, 0.922, 0.902)  # the panel's --sunk2 (#ebebe6): the picture blends into its frame
 SIZES = {(480, 384), (960, 768), (1600, 1200)}  # allowed output sizes (each one is a GL framebuffer)
 
 
@@ -34,7 +34,7 @@ def _build():
     spec.add_texture(name="sky", type=mujoco.mjtTexture.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT,
                      rgb1=list(BG), rgb2=list(BG), width=64, height=64)
     spec.add_texture(name="floor", type=mujoco.mjtTexture.mjTEXTURE_2D, builtin=mujoco.mjtBuiltin.mjBUILTIN_CHECKER,
-                     rgb1=[0.94, 0.945, 0.96], rgb2=[0.915, 0.92, 0.94], width=512, height=512)
+                     rgb1=[0.935, 0.935, 0.918], rgb2=[0.905, 0.905, 0.886], width=512, height=512)
     spec.add_material(name="floor", textures=["", "floor"], texrepeat=[30, 30], reflectance=0)
     w = spec.worldbody
     w.add_geom(type=mujoco.mjtGeom.mjGEOM_PLANE, size=[3, 3, 0.01], material="floor", contype=0, conaffinity=0)
